@@ -17,6 +17,7 @@ import (
 	"github.com/dusansimic/wabkp/backend/internal/auth"
 	"github.com/dusansimic/wabkp/backend/internal/config"
 	"github.com/dusansimic/wabkp/backend/internal/db"
+	"github.com/dusansimic/wabkp/backend/internal/export"
 	"github.com/dusansimic/wabkp/backend/internal/history"
 	"github.com/dusansimic/wabkp/backend/internal/ingest"
 	"github.com/dusansimic/wabkp/backend/internal/jobs"
@@ -210,6 +211,10 @@ func serve() error {
 		Objects: store, Clients: waManager, Accounts: accounts, Queue: jobQueue, Log: log,
 	})
 	jobsSvc.RegisterTasks(jobQueue)
+	exportSvc := export.New(export.Options{
+		Pool: pool, Objects: store, Archive: archiveSvc, Queue: jobQueue, Log: log, TTL: cfg.ExportTTL,
+	})
+	exportSvc.RegisterTasks(jobQueue)
 	ingestSvc.SetStagedHook(jobsSvc.OnStaged)
 	// The archive hook runs first: it finds the segments through the chats
 	// that the ingest hook deletes.
@@ -218,6 +223,7 @@ func serve() error {
 	jobQueue.Start(ctx)
 	go archiveSvc.RunSchedule(ctx)
 	go mediaSvc.RunSchedule(ctx)
+	go exportSvc.RunSchedule(ctx)
 	if err := jobsSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start backup jobs: %w", err)
 	}
@@ -231,7 +237,7 @@ func serve() error {
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Deps{
 			DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts,
-			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Jobs: jobsSvc, Objects: store, Done: ctx.Done(), Log: log,
+			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Jobs: jobsSvc, Exports: exportSvc, Objects: store, Done: ctx.Done(), Log: log,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

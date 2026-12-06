@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -62,27 +63,8 @@ func (h MediaFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	obj, err := h.Objects.Open(r.Context(), row.S3Key, r.Header.Get("Range"))
-	if err != nil {
-		var apiErr smithy.APIError
-		switch {
-		case storage.IsNotFound(err):
-			http.Error(w, "media object is missing", http.StatusNotFound)
-		case errors.As(err, &apiErr) && apiErr.ErrorCode() == "InvalidRange":
-			w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(row.FileLength, 10))
-			http.Error(w, "range not satisfiable", http.StatusRequestedRangeNotSatisfiable)
-		default:
-			h.fail(w, "open media object", err)
-		}
-		return
-	}
-	defer func() { _ = obj.Body.Close() }()
-
 	mime := row.Mimetype
-	if mime == "" {
-		mime = obj.ContentType
-	}
-	hdr := w.Header()
+	hdr := http.Header{}
 	if inlineType(mime) && r.URL.Query().Get("download") == "" {
 		hdr.Set("Content-Type", mime)
 		hdr.Set("Content-Disposition", "inline")
@@ -92,17 +74,57 @@ func (h MediaFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	hdr.Set("Content-Security-Policy", "sandbox; default-src 'none'")
-	hdr.Set("Accept-Ranges", "bytes")
 	hdr.Set("Cache-Control", "private, max-age=86400")
-	hdr.Set("Content-Length", strconv.FormatInt(obj.ContentLength, 10))
+	serveObject(w, r, h.Objects, row.S3Key, row.FileLength, hdr, h.Log)
+}
+
+func (h MediaFiles) fail(w http.ResponseWriter, what string, err error) {
+	if h.Log != nil {
+		h.Log.Error("serve media file", "step", what, "error", err)
+	}
+	http.Error(w, "internal error", http.StatusInternalServerError)
+}
+
+// serveObject streams an S3 object as the answer to a GET or HEAD request,
+// with Range support. hdr has the headers of the answer (type, disposition,
+// cache). The function adds the length, range and validator headers.
+// size is the expected size, used for the answer to an invalid range.
+func serveObject(w http.ResponseWriter, r *http.Request, objects ObjectOpener, key string, size int64, hdr http.Header, log *slog.Logger) {
+	obj, err := objects.Open(r.Context(), key, r.Header.Get("Range"))
+	if err != nil {
+		var apiErr smithy.APIError
+		switch {
+		case storage.IsNotFound(err):
+			http.Error(w, "file object is missing", http.StatusNotFound)
+		case errors.As(err, &apiErr) && apiErr.ErrorCode() == "InvalidRange":
+			if size > 0 {
+				w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(size, 10))
+			}
+			http.Error(w, "range not satisfiable", http.StatusRequestedRangeNotSatisfiable)
+		default:
+			if log != nil {
+				log.Error("open object", "key", key, "error", err)
+			}
+			http.Error(w, "internal error", http.StatusInternalServerError)
+		}
+		return
+	}
+	defer func() { _ = obj.Body.Close() }()
+
+	out := w.Header()
+	for k, v := range hdr {
+		out[k] = v
+	}
+	out.Set("Accept-Ranges", "bytes")
+	out.Set("Content-Length", strconv.FormatInt(obj.ContentLength, 10))
 	if obj.ETag != "" {
-		hdr.Set("ETag", obj.ETag)
+		out.Set("ETag", obj.ETag)
 	}
 	if !obj.LastModified.IsZero() {
-		hdr.Set("Last-Modified", obj.LastModified.UTC().Format(http.TimeFormat))
+		out.Set("Last-Modified", obj.LastModified.UTC().Format(http.TimeFormat))
 	}
 	if obj.ContentRange != "" {
-		hdr.Set("Content-Range", obj.ContentRange)
+		out.Set("Content-Range", obj.ContentRange)
 		w.WriteHeader(http.StatusPartialContent)
 	}
 	if r.Method == http.MethodHead {
@@ -111,9 +133,41 @@ func (h MediaFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(w, obj.Body)
 }
 
-func (h MediaFiles) fail(w http.ResponseWriter, what string, err error) {
-	if h.Log != nil {
-		h.Log.Error("serve media file", "step", what, "error", err)
+// ExportFiles serves GET /files/exports/{id}: the ZIP of a finished export,
+// streamed from S3, with Range support (downloads can resume). Wrap it with
+// auth.RequireSession.
+type ExportFiles struct {
+	Queries *sqlcgen.Queries
+	Objects ObjectOpener
+	Log     *slog.Logger
+}
+
+func (h ExportFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
 	}
-	http.Error(w, "internal error", http.StatusInternalServerError)
+	row, err := h.Queries.GetExport(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		if h.Log != nil {
+			h.Log.Error("get export row", "error", err)
+		}
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if row.State != "done" || row.S3Key == "" {
+		http.Error(w, "export is not ready", http.StatusNotFound)
+		return
+	}
+	hdr := http.Header{}
+	hdr.Set("Content-Type", "application/zip")
+	hdr.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="wabkp-export-%s-%d.zip"`, row.CreatedAt.Time.UTC().Format("2006-01-02"), row.ID))
+	hdr.Set("X-Content-Type-Options", "nosniff")
+	hdr.Set("Cache-Control", "private, no-store")
+	serveObject(w, r, h.Objects, row.S3Key, row.Size, hdr, h.Log)
 }

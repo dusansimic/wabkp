@@ -70,12 +70,36 @@ func (s *Store) Put(ctx context.Context, key string, body []byte, contentType st
 
 // Upload stores an object from a reader of any size. Large bodies go as a
 // multipart upload (transfer manager), so memory stays bounded. Use it for
-// media files and exports.
+// media files.
 func (s *Store) Upload(ctx context.Context, key string, body io.Reader, contentType string) error {
+	return s.upload(ctx, key, body, contentType, nil)
+}
+
+// Sizes of UploadStream. At most about 4 parts are in memory: 4 x 5 MiB.
+const (
+	streamPartSize    = 5 << 20 // the smallest part size that S3 accepts
+	streamConcurrency = 2
+)
+
+// UploadStream is Upload for a long stream that is made while it is read (an
+// export ZIP). It uses small parts and few parallel requests, so the upload
+// needs about 20 MiB of memory. The stream is slower than the network anyway.
+func (s *Store) UploadStream(ctx context.Context, key string, body io.Reader, contentType string) error {
+	return s.upload(ctx, key, body, contentType, func(o *transfermanager.Options) {
+		o.PartSizeBytes = streamPartSize
+		o.MultipartUploadThreshold = streamPartSize
+		o.Concurrency = streamConcurrency
+	})
+}
+
+func (s *Store) upload(ctx context.Context, key string, body io.Reader, contentType string, mod func(*transfermanager.Options)) error {
 	tm := transfermanager.New(s.Client, func(o *transfermanager.Options) {
 		// Some S3-compatible servers do not accept the default checksums.
 		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
 		o.DisableChecksumValidation = true
+		if mod != nil {
+			mod(o)
+		}
 	})
 	in := &transfermanager.UploadObjectInput{Bucket: aws.String(s.Bucket), Key: aws.String(key), Body: body}
 	if contentType != "" {

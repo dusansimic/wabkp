@@ -223,7 +223,7 @@ export function BackupDialog({
   );
 }
 
-function DatePick({
+export function DatePick({
   label,
   value,
   onChange,

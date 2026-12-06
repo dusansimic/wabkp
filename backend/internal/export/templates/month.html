@@ -1,0 +1,62 @@
+{{define "month-head"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'">
+<title>{{.ChatName}} - {{.Month}}</title>
+{{template "style"}}
+</head>
+<body>
+<header class="top">
+<h1>{{.ChatName}} <small>({{.Month}}, UTC)</small></h1>
+<nav>
+<a href="../../index.html">All chats</a>
+{{if .Prev}}<a href="{{.Prev}}.html" rel="prev">&larr; {{.Prev}}</a>{{end}}
+{{if .Next}}<a href="{{.Next}}.html" rel="next">{{.Next}} &rarr;</a>{{end}}
+</nav>
+</header>
+<main>
+{{end}}
+
+{{define "month-foot"}}</main>
+<header class="top">
+<nav>
+<a href="../../index.html">All chats</a>
+{{if .Prev}}<a href="{{.Prev}}.html" rel="prev">&larr; {{.Prev}}</a>{{end}}
+{{if .Next}}<a href="{{.Next}}.html" rel="next">{{.Next}} &rarr;</a>{{end}}
+</nav>
+</header>
+</body>
+</html>
+{{end}}
+
+{{define "media"}}{{with .V}}{{if .HasMedia}}{{if .Media -}}
+{{if or (eq (kind .Kind) "image") (eq (kind .Kind) "sticker")}}<a href="../../{{.Media.Path}}"><img{{if eq (kind .Kind) "sticker"}} class="sticker"{{end}} src="../../{{.Media.Path}}" loading="lazy" alt="{{kind .Kind}}"></a>
+{{- else if or (eq (kind .Kind) "video") (eq (kind .Kind) "video_note")}}<video controls preload="none" src="../../{{.Media.Path}}"></video>
+{{- else if or (eq (kind .Kind) "audio") (eq (kind .Kind) "voice")}}<audio controls preload="none" src="../../{{.Media.Path}}"></audio>
+{{- else}}<a class="doc" href="../../{{.Media.Path}}" download="{{if .FileName}}{{.FileName}}{{else}}{{base .Media.Path}}{{end}}">{{if .FileName}}{{.FileName}}{{else}}{{base .Media.Path}}{{end}} ({{size .Media.Size}})</a>
+{{- end}}
+{{- else}}<div class="missing">{{missing}}{{if .FileName}} ({{.FileName}}){{end}}</div>{{end}}{{end}}{{end}}{{end}}
+
+{{define "msg"}}{{if .Day}}<div class="day"><span>{{.Day}}</span></div>
+{{end}}{{with .V}}{{if .IsSystem}}<div class="sys" id="m-{{.ID}}">{{if .Text}}{{.Text}}{{else}}system message{{end}} <small>{{time .Ts}}</small></div>
+{{else}}<div class="row {{if .Sender.FromMe}}out{{else}}in{{end}}" id="m-{{.ID}}">
+<div class="bubble k-{{kind .Kind}}{{if .Deleted}} deleted{{end}}">
+{{if not .Sender.FromMe}}<div class="who">{{.Sender.Name}}</div>
+{{end}}{{with .Reply}}<div class="quote"><b>{{.Sender.Name}}</b><span>{{if .Text}}{{.Text}}{{else}}{{kind .Kind}}{{end}}</span></div>
+{{end}}{{template "media" $}}{{template "body" .}}
+{{- if .Poll}}{{if .Poll.Options}}<ul>{{range .Poll.Options}}<li>{{.}}</li>{{end}}</ul>{{end}}{{if .Poll.Voters}}<div class="missing">{{.Poll.Voters}} voted</div>{{end}}{{end}}
+{{- if .EditHistory}}<details class="history"><summary>Earlier versions</summary>{{range .EditHistory}}<div>{{stamp .Ts}}: {{.Text}}</div>{{end}}</details>{{end}}
+{{- if .Reactions}}<div class="reactions">{{range .Reactions}}<span title="{{range $i, $s := .Senders}}{{if $i}}, {{end}}{{$s.Name}}{{end}}">{{.Emoji}}{{if gt (len .Senders) 1}} {{len .Senders}}{{end}}</span>{{end}}</div>{{end}}
+<div class="meta">{{if .Deleted}}<span class="flag">deleted</span>{{end}}{{if .Edited}}<span class="flag">edited</span>{{end}}{{time .Ts}}</div>
+</div>
+</div>
+{{end}}{{end}}{{end}}
+
+{{define "body"}}{{if eq (kind .Kind) "location"}}{{if .Location}}<div class="text"><a href="https://www.openstreetmap.org/?mlat={{.Location.Lat}}&amp;mlon={{.Location.Lon}}#map=16/{{.Location.Lat}}/{{.Location.Lon}}">Location {{printf "%.6f, %.6f" .Location.Lat .Location.Lon}}</a>{{if .Location.Name}}<br>{{.Location.Name}}{{end}}{{if .Location.Address}}<br>{{.Location.Address}}{{end}}</div>{{else}}<div class="missing">location</div>{{end}}
+{{- else if eq (kind .Kind) "contact"}}<div class="text">Contact: {{.Text}}</div>
+{{- else if eq (kind .Kind) "poll"}}<div class="text">Poll: {{.Text}}</div>
+{{- else if eq (kind .Kind) "unavailable"}}<div class="missing">message not available</div>{{if .Text}}<div class="text">{{.Text}}</div>{{end}}
+{{- else if .Text}}<div class="text">{{.Text}}</div>
+{{- else if and .Deleted (not .HasMedia)}}<div class="missing">This message was deleted</div>{{end}}{{end}}

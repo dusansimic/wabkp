@@ -311,6 +311,183 @@ func (x *MessageMedia) GetFileLength() int64 {
 	return 0
 }
 
+// MessageReaction is one emoji with the people who used it.
+type MessageReaction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Emoji string                 `protobuf:"bytes,1,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	// Names of the senders, in the order of their reactions.
+	Senders       []string `protobuf:"bytes,2,rep,name=senders,proto3" json:"senders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageReaction) Reset() {
+	*x = MessageReaction{}
+	mi := &file_wabkp_v1_message_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageReaction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageReaction) ProtoMessage() {}
+
+func (x *MessageReaction) ProtoReflect() protoreflect.Message {
+	mi := &file_wabkp_v1_message_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageReaction.ProtoReflect.Descriptor instead.
+func (*MessageReaction) Descriptor() ([]byte, []int) {
+	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *MessageReaction) GetEmoji() string {
+	if x != nil {
+		return x.Emoji
+	}
+	return ""
+}
+
+func (x *MessageReaction) GetSenders() []string {
+	if x != nil {
+		return x.Senders
+	}
+	return nil
+}
+
+// MessageReply is the message that a message answers.
+type MessageReply struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	WaId       string                 `protobuf:"bytes,1,opt,name=wa_id,json=waId,proto3" json:"wa_id,omitempty"`
+	SenderName string                 `protobuf:"bytes,2,opt,name=sender_name,json=senderName,proto3" json:"sender_name,omitempty"`
+	Kind       MessageKind            `protobuf:"varint,3,opt,name=kind,proto3,enum=wabkp.v1.MessageKind" json:"kind,omitempty"`
+	// A short preview of the quoted content.
+	Text          string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageReply) Reset() {
+	*x = MessageReply{}
+	mi := &file_wabkp_v1_message_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageReply) ProtoMessage() {}
+
+func (x *MessageReply) ProtoReflect() protoreflect.Message {
+	mi := &file_wabkp_v1_message_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageReply.ProtoReflect.Descriptor instead.
+func (*MessageReply) Descriptor() ([]byte, []int) {
+	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MessageReply) GetWaId() string {
+	if x != nil {
+		return x.WaId
+	}
+	return ""
+}
+
+func (x *MessageReply) GetSenderName() string {
+	if x != nil {
+		return x.SenderName
+	}
+	return ""
+}
+
+func (x *MessageReply) GetKind() MessageKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MessageKind_MESSAGE_KIND_UNSPECIFIED
+}
+
+func (x *MessageReply) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type MessagePoll struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Options []string               `protobuf:"bytes,1,rep,name=options,proto3" json:"options,omitempty"`
+	// Number of people who voted. Votes are encrypted, so the chosen options are not known.
+	Voters        int32 `protobuf:"varint,2,opt,name=voters,proto3" json:"voters,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessagePoll) Reset() {
+	*x = MessagePoll{}
+	mi := &file_wabkp_v1_message_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessagePoll) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessagePoll) ProtoMessage() {}
+
+func (x *MessagePoll) ProtoReflect() protoreflect.Message {
+	mi := &file_wabkp_v1_message_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessagePoll.ProtoReflect.Descriptor instead.
+func (*MessagePoll) Descriptor() ([]byte, []int) {
+	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *MessagePoll) GetOptions() []string {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *MessagePoll) GetVoters() int32 {
+	if x != nil {
+		return x.Voters
+	}
+	return 0
+}
+
 type Message struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	WaId      string                 `protobuf:"bytes,1,opt,name=wa_id,json=waId,proto3" json:"wa_id,omitempty"`
@@ -324,14 +501,26 @@ type Message struct {
 	// For reactions, edits and revokes: the changed message.
 	TargetWaId string `protobuf:"bytes,8,opt,name=target_wa_id,json=targetWaId,proto3" json:"target_wa_id,omitempty"`
 	// Not set if the message has no media file.
-	Media         *MessageMedia `protobuf:"bytes,9,opt,name=media,proto3" json:"media,omitempty"`
+	Media *MessageMedia `protobuf:"bytes,9,opt,name=media,proto3" json:"media,omitempty"`
+	// The text is the last edit. Set if the message was edited.
+	Edited   bool                   `protobuf:"varint,10,opt,name=edited,proto3" json:"edited,omitempty"`
+	EditedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=edited_at,json=editedAt,proto3" json:"edited_at,omitempty"`
+	// The message was deleted for everyone. The original content is kept.
+	Deleted   bool               `protobuf:"varint,12,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	Reactions []*MessageReaction `protobuf:"bytes,13,rep,name=reactions,proto3" json:"reactions,omitempty"`
+	// Not set if the message is not a reply.
+	ReplyTo *MessageReply `protobuf:"bytes,14,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
+	// File name of a document.
+	FileName string `protobuf:"bytes,15,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
+	// Not set if the message is not a poll.
+	Poll          *MessagePoll `protobuf:"bytes,16,opt,name=poll,proto3" json:"poll,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_wabkp_v1_message_proto_msgTypes[2]
+	mi := &file_wabkp_v1_message_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -343,7 +532,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_wabkp_v1_message_proto_msgTypes[2]
+	mi := &file_wabkp_v1_message_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -356,7 +545,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{2}
+	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Message) GetWaId() string {
@@ -422,6 +611,55 @@ func (x *Message) GetMedia() *MessageMedia {
 	return nil
 }
 
+func (x *Message) GetEdited() bool {
+	if x != nil {
+		return x.Edited
+	}
+	return false
+}
+
+func (x *Message) GetEditedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EditedAt
+	}
+	return nil
+}
+
+func (x *Message) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+func (x *Message) GetReactions() []*MessageReaction {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
+}
+
+func (x *Message) GetReplyTo() *MessageReply {
+	if x != nil {
+		return x.ReplyTo
+	}
+	return nil
+}
+
+func (x *Message) GetFileName() string {
+	if x != nil {
+		return x.FileName
+	}
+	return ""
+}
+
+func (x *Message) GetPoll() *MessagePoll {
+	if x != nil {
+		return x.Poll
+	}
+	return nil
+}
+
 type ListMessagesRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
@@ -435,7 +673,7 @@ type ListMessagesRequest struct {
 
 func (x *ListMessagesRequest) Reset() {
 	*x = ListMessagesRequest{}
-	mi := &file_wabkp_v1_message_proto_msgTypes[3]
+	mi := &file_wabkp_v1_message_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -447,7 +685,7 @@ func (x *ListMessagesRequest) String() string {
 func (*ListMessagesRequest) ProtoMessage() {}
 
 func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wabkp_v1_message_proto_msgTypes[3]
+	mi := &file_wabkp_v1_message_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -460,7 +698,7 @@ func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{3}
+	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListMessagesRequest) GetChatId() int64 {
@@ -486,7 +724,8 @@ func (x *ListMessagesRequest) GetLimit() int32 {
 
 type ListMessagesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Oldest first.
+	// Oldest first. Reactions, edits and revokes are merged into the messages
+	// they change and are not listed on their own.
 	Messages []*Message `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
 	// Set if older messages exist. Pass it as before for the next page.
 	OlderCursor   *MessageCursor `protobuf:"bytes,2,opt,name=older_cursor,json=olderCursor,proto3" json:"older_cursor,omitempty"`
@@ -496,7 +735,7 @@ type ListMessagesResponse struct {
 
 func (x *ListMessagesResponse) Reset() {
 	*x = ListMessagesResponse{}
-	mi := &file_wabkp_v1_message_proto_msgTypes[4]
+	mi := &file_wabkp_v1_message_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -508,7 +747,7 @@ func (x *ListMessagesResponse) String() string {
 func (*ListMessagesResponse) ProtoMessage() {}
 
 func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wabkp_v1_message_proto_msgTypes[4]
+	mi := &file_wabkp_v1_message_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -521,7 +760,7 @@ func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{4}
+	return file_wabkp_v1_message_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListMessagesResponse) GetMessages() []*Message {
@@ -552,7 +791,19 @@ const file_wabkp_v1_message_proto_rawDesc = "" +
 	"\bmimetype\x18\x03 \x01(\tR\bmimetype\x12*\n" +
 	"\x05state\x18\x04 \x01(\x0e2\x14.wabkp.v1.MediaStateR\x05state\x12\x1f\n" +
 	"\vfile_length\x18\x05 \x01(\x03R\n" +
-	"fileLength\"\xb2\x02\n" +
+	"fileLength\"A\n" +
+	"\x0fMessageReaction\x12\x14\n" +
+	"\x05emoji\x18\x01 \x01(\tR\x05emoji\x12\x18\n" +
+	"\asenders\x18\x02 \x03(\tR\asenders\"\x83\x01\n" +
+	"\fMessageReply\x12\x13\n" +
+	"\x05wa_id\x18\x01 \x01(\tR\x04waId\x12\x1f\n" +
+	"\vsender_name\x18\x02 \x01(\tR\n" +
+	"senderName\x12)\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\x15.wabkp.v1.MessageKindR\x04kind\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\"?\n" +
+	"\vMessagePoll\x12\x18\n" +
+	"\aoptions\x18\x01 \x03(\tR\aoptions\x12\x16\n" +
+	"\x06voters\x18\x02 \x01(\x05R\x06voters\"\xd1\x04\n" +
 	"\aMessage\x12\x13\n" +
 	"\x05wa_id\x18\x01 \x01(\tR\x04waId\x12*\n" +
 	"\x02ts\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x1d\n" +
@@ -565,7 +816,15 @@ const file_wabkp_v1_message_proto_rawDesc = "" +
 	"\x04text\x18\a \x01(\tR\x04text\x12 \n" +
 	"\ftarget_wa_id\x18\b \x01(\tR\n" +
 	"targetWaId\x12,\n" +
-	"\x05media\x18\t \x01(\v2\x16.wabkp.v1.MessageMediaR\x05media\"u\n" +
+	"\x05media\x18\t \x01(\v2\x16.wabkp.v1.MessageMediaR\x05media\x12\x16\n" +
+	"\x06edited\x18\n" +
+	" \x01(\bR\x06edited\x127\n" +
+	"\tedited_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\beditedAt\x12\x18\n" +
+	"\adeleted\x18\f \x01(\bR\adeleted\x127\n" +
+	"\treactions\x18\r \x03(\v2\x19.wabkp.v1.MessageReactionR\treactions\x121\n" +
+	"\breply_to\x18\x0e \x01(\v2\x16.wabkp.v1.MessageReplyR\areplyTo\x12\x1b\n" +
+	"\tfile_name\x18\x0f \x01(\tR\bfileName\x12)\n" +
+	"\x04poll\x18\x10 \x01(\v2\x15.wabkp.v1.MessagePollR\x04poll\"u\n" +
 	"\x13ListMessagesRequest\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\x03R\x06chatId\x12/\n" +
 	"\x06before\x18\x02 \x01(\v2\x17.wabkp.v1.MessageCursorR\x06before\x12\x14\n" +
@@ -619,34 +878,42 @@ func file_wabkp_v1_message_proto_rawDescGZIP() []byte {
 }
 
 var file_wabkp_v1_message_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_wabkp_v1_message_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_wabkp_v1_message_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_wabkp_v1_message_proto_goTypes = []any{
 	(MessageKind)(0),              // 0: wabkp.v1.MessageKind
 	(MediaState)(0),               // 1: wabkp.v1.MediaState
 	(*MessageCursor)(nil),         // 2: wabkp.v1.MessageCursor
 	(*MessageMedia)(nil),          // 3: wabkp.v1.MessageMedia
-	(*Message)(nil),               // 4: wabkp.v1.Message
-	(*ListMessagesRequest)(nil),   // 5: wabkp.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),  // 6: wabkp.v1.ListMessagesResponse
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*MessageReaction)(nil),       // 4: wabkp.v1.MessageReaction
+	(*MessageReply)(nil),          // 5: wabkp.v1.MessageReply
+	(*MessagePoll)(nil),           // 6: wabkp.v1.MessagePoll
+	(*Message)(nil),               // 7: wabkp.v1.Message
+	(*ListMessagesRequest)(nil),   // 8: wabkp.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),  // 9: wabkp.v1.ListMessagesResponse
+	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
 }
 var file_wabkp_v1_message_proto_depIdxs = []int32{
-	7,  // 0: wabkp.v1.MessageCursor.ts:type_name -> google.protobuf.Timestamp
+	10, // 0: wabkp.v1.MessageCursor.ts:type_name -> google.protobuf.Timestamp
 	0,  // 1: wabkp.v1.MessageMedia.kind:type_name -> wabkp.v1.MessageKind
 	1,  // 2: wabkp.v1.MessageMedia.state:type_name -> wabkp.v1.MediaState
-	7,  // 3: wabkp.v1.Message.ts:type_name -> google.protobuf.Timestamp
-	0,  // 4: wabkp.v1.Message.kind:type_name -> wabkp.v1.MessageKind
-	3,  // 5: wabkp.v1.Message.media:type_name -> wabkp.v1.MessageMedia
-	2,  // 6: wabkp.v1.ListMessagesRequest.before:type_name -> wabkp.v1.MessageCursor
-	4,  // 7: wabkp.v1.ListMessagesResponse.messages:type_name -> wabkp.v1.Message
-	2,  // 8: wabkp.v1.ListMessagesResponse.older_cursor:type_name -> wabkp.v1.MessageCursor
-	5,  // 9: wabkp.v1.MessageService.ListMessages:input_type -> wabkp.v1.ListMessagesRequest
-	6,  // 10: wabkp.v1.MessageService.ListMessages:output_type -> wabkp.v1.ListMessagesResponse
-	10, // [10:11] is the sub-list for method output_type
-	9,  // [9:10] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	0,  // 3: wabkp.v1.MessageReply.kind:type_name -> wabkp.v1.MessageKind
+	10, // 4: wabkp.v1.Message.ts:type_name -> google.protobuf.Timestamp
+	0,  // 5: wabkp.v1.Message.kind:type_name -> wabkp.v1.MessageKind
+	3,  // 6: wabkp.v1.Message.media:type_name -> wabkp.v1.MessageMedia
+	10, // 7: wabkp.v1.Message.edited_at:type_name -> google.protobuf.Timestamp
+	4,  // 8: wabkp.v1.Message.reactions:type_name -> wabkp.v1.MessageReaction
+	5,  // 9: wabkp.v1.Message.reply_to:type_name -> wabkp.v1.MessageReply
+	6,  // 10: wabkp.v1.Message.poll:type_name -> wabkp.v1.MessagePoll
+	2,  // 11: wabkp.v1.ListMessagesRequest.before:type_name -> wabkp.v1.MessageCursor
+	7,  // 12: wabkp.v1.ListMessagesResponse.messages:type_name -> wabkp.v1.Message
+	2,  // 13: wabkp.v1.ListMessagesResponse.older_cursor:type_name -> wabkp.v1.MessageCursor
+	8,  // 14: wabkp.v1.MessageService.ListMessages:input_type -> wabkp.v1.ListMessagesRequest
+	9,  // 15: wabkp.v1.MessageService.ListMessages:output_type -> wabkp.v1.ListMessagesResponse
+	15, // [15:16] is the sub-list for method output_type
+	14, // [14:15] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_wabkp_v1_message_proto_init() }
@@ -660,7 +927,7 @@ func file_wabkp_v1_message_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wabkp_v1_message_proto_rawDesc), len(file_wabkp_v1_message_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

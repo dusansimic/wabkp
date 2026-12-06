@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "id": 1,
+  "jid": "120363000000000001@g.us",
+  "name": "Weekend Trip",
+  "kind": "group",
+  "message_count": 21,
+  "first_message_at": "2026-11-28T09:00:00Z",
+  "last_message_at": "2026-12-07T07:05:00Z",
+  "exported_at": "2026-12-07T10:00:00Z",
+  "participants": [
+    {
+      "jid": "381601111111@s.whatsapp.net",
+      "name": "Alice Smith",
+      "from_me": false
+    },
+    {
+      "jid": "381602222222@s.whatsapp.net",
+      "name": "Bobby",
+      "from_me": false
+    },
+    {
+      "jid": "381603333333@s.whatsapp.net",
+      "name": "+381603333333",
+      "from_me": false
+    }
+  ]
+}

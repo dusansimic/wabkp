@@ -1,0 +1,36 @@
+[28/11/2026, 09:00:00] GROUP_CREATE: Weekend Trip
+[28/11/2026, 09:01:05] Alice Smith: Hi all! Who is in for this weekend? Reply by Friday.
+    <This message was edited>
+[28/11/2026, 09:02:00] You: I am in.
+Let's meet at 8.
+[28/11/2026, 09:05:30] Bobby: <attached: media/aa/aa11111111111111111111111111111111111111111111111111111111111111.jpg>
+The cabin
+    reactions: 😍 +381603333333, Alice Smith
+[28/11/2026, 09:06:00] +381603333333: <media not available>
+[28/11/2026, 09:07:00] Alice Smith: <attached: media/bb/bb22222222222222222222222222222222222222222222222222222222222222.ogg>
+[29/11/2026, 10:00:00] +381603333333: Looks great!
+    in reply to Bobby: "The cabin"
+[01/12/2026, 08:00:00] Bobby: <attached: media/dd/dd44444444444444444444444444444444444444444444444444444444444444.pdf>
+Packing list
+[01/12/2026, 08:01:00] Bobby: <attached: media/cc/cc33333333333333333333333333333333333333333333333333333333333333.mp4>
+Drive there
+[01/12/2026, 08:02:00] +381603333333: <attached: media/ee/ee55555555555555555555555555555555555555555555555555555555555555.webp>
+[01/12/2026, 08:03:00] +381603333333: <media not available>
+lost one
+[01/12/2026, 08:04:00] +381603333333: <media not available>
+failed one
+[06/12/2026, 14:03:22] Alice Smith: <location: 43.412500, 20.899700>
+Mountain Cabin
+[06/12/2026, 14:05:00] Bobby: <contact: Ranger Joe>
+[06/12/2026, 15:00:00] Alice Smith: POLL: Dinner?
+OPTION: Pizza
+OPTION: Grill
+(2 voted)
+[06/12/2026, 15:30:00] +381603333333: <script>alert('x')</script> & "quotes" <b>bold</b>
+[06/12/2026, 16:00:00] Bobby: Delete me
+    <This message was deleted>
+[06/12/2026, 16:30:00] Alice Smith: <message not available>
+[06/12/2026, 16:40:00] +381603333333: 
+    <This message was deleted>
+[07/12/2026, 07:00:00] <system message>
+[07/12/2026, 07:05:00] Alice Smith: Good morning ☀️

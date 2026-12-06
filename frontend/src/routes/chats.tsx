@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { AccountStatusBadge } from "@/components/account-card";
 import { BackupDialog } from "@/components/backup-dialog";
+import { ExportDialog } from "@/components/export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -203,7 +204,7 @@ function ChatList({ accountId }: { accountId: bigint }) {
         </div>
       )}
 
-      <SelectionBar />
+      <SelectionBar chats={chats} />
     </div>
   );
 }
@@ -326,11 +327,12 @@ function ChatRow({
 }
 
 /** The bar at the bottom. It shows the number of selected chats. */
-function SelectionBar() {
+function SelectionBar({ chats }: { chats: Chat[] }) {
   const selected = useChatSelection((s) => s.selected);
   const clear = useChatSelection((s) => s.clear);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const create = useMutation(BackupService.method.createJobs);
   const count = selected.size;
   if (count === 0) return null;
@@ -345,11 +347,24 @@ function SelectionBar() {
           <Button variant="ghost" size="sm" onClick={clear}>
             Clear
           </Button>
+          <Button variant="outline" size="sm" onClick={() => setExporting(true)}>
+            Export
+          </Button>
           <Button size="sm" onClick={() => setOpen(true)}>
             Back up {count} {count === 1 ? "chat" : "chats"}
           </Button>
         </div>
       </div>
+      {exporting && (
+        <ExportDialog
+          open
+          onOpenChange={setExporting}
+          initialChats={chats
+            .filter((c) => selected.has(c.id))
+            .map((c) => ({ id: c.id, name: chatTitle(c) }))}
+          onCreated={() => void navigate("/exports")}
+        />
+      )}
       {open && (
         <BackupDialog
           open

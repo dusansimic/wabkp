@@ -34,6 +34,10 @@ import {
   flattenPages,
   kindLabel,
   mediaStateStyle,
+  quoteSender,
+  quoteText,
+  reactionLabel,
+  reactionTitle,
   senderColor,
   senderLabel,
 } from "@/lib/messages";
@@ -198,9 +202,57 @@ function MessageRow({ row }: { row: Row }) {
               {senderLabel(m)}
             </div>
           )}
-          <MessageBody m={m} />
-          <div className="mt-0.5 text-right text-[10px] text-muted-foreground">
-            {m.ts ? format(timestampDate(m.ts), "HH:mm") : ""}
+          {m.replyTo && (
+            <div
+              className="mb-1 rounded-md border-l-4 border-primary bg-muted/60 px-2 py-1 text-xs"
+              data-testid="reply-quote"
+            >
+              <div className="font-medium">{quoteSender(m.replyTo)}</div>
+              <div className="line-clamp-2 text-muted-foreground">{quoteText(m.replyTo)}</div>
+            </div>
+          )}
+          <div className={cn(m.deleted && "opacity-70")}>
+            <MessageBody m={m} />
+          </div>
+          {m.poll && m.poll.options.length > 0 && (
+            <ul className="mt-1 list-disc pl-5 text-sm" data-testid="poll-options">
+              {m.poll.options.map((o, i) => (
+                <li key={i}>{o}</li>
+              ))}
+            </ul>
+          )}
+          {m.poll && m.poll.voters > 0 && (
+            <p className="text-xs text-muted-foreground">{m.poll.voters} voted</p>
+          )}
+          {m.reactions.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1" data-testid="reactions">
+              {m.reactions.map((r) => (
+                <span
+                  key={r.emoji}
+                  title={reactionTitle(r)}
+                  className="rounded-full bg-muted px-1.5 text-xs"
+                >
+                  {reactionLabel(r)}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10px] text-muted-foreground">
+            {m.deleted && (
+              <span className="italic" data-testid="deleted-mark">
+                deleted
+              </span>
+            )}
+            {m.edited && (
+              <span
+                className="italic"
+                data-testid="edited-mark"
+                title={m.editedAt ? format(timestampDate(m.editedAt), "PPpp") : undefined}
+              >
+                edited
+              </span>
+            )}
+            <span>{m.ts ? format(timestampDate(m.ts), "HH:mm") : ""}</span>
           </div>
         </div>
       </div>
@@ -279,7 +331,7 @@ function StoredMedia({ m, Icon }: { m: Message; Icon: LucideIcon }) {
         >
           <Icon className="size-6 shrink-0 text-muted-foreground" aria-hidden />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-medium">{kindLabel(m.kind)}</div>
+            <div className="truncate font-medium">{m.fileName || kindLabel(m.kind)}</div>
             <div className="truncate text-xs text-muted-foreground">
               {[media.mimetype, media.fileLength > 0n ? formatBytes(media.fileLength) : ""]
                 .filter(Boolean)
@@ -310,7 +362,7 @@ function MediaPlaceholder({ m, Icon }: { m: Message; Icon: LucideIcon }) {
       >
         <Icon className="size-6 shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{kindLabel(m.kind)}</div>
+          <div className="truncate font-medium">{m.fileName || kindLabel(m.kind)}</div>
           <div className="truncate text-xs text-muted-foreground">
             {[media.mimetype, media.fileLength > 0n ? formatBytes(media.fileLength) : ""]
               .filter(Boolean)

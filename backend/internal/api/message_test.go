@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.mau.fi/whatsmeow/proto/waE2E"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/dusansimic/wabkp/backend/gen/sqlcgen"
@@ -281,5 +282,103 @@ func TestGetStorageStats(t *testing.T) {
 	other, err := e.system.GetStorageStats(ctx, &wabkpv1.GetStorageStatsRequest{AccountId: 2})
 	if err != nil || other.SegmentCount != 0 || other.StagedMessages != 0 || other.CompressionRatio != 0 || len(other.Media) != 0 {
 		t.Errorf("account 2: %v, %v", other, err)
+	}
+}
+
+// Edits, revokes, reactions and replies are merged into the messages. They are
+// not listed on their own, and they do not take room in a page.
+func TestListMessagesMerged(t *testing.T) {
+	e := newMsgEnv(t)
+	ctx := context.Background()
+	const account = 9
+	var chatID int64
+	if err := e.pool.QueryRow(ctx, `INSERT INTO app.chats (account_id, jid, kind) VALUES ($1, 'm@g.us', 'group') RETURNING id`, account).Scan(&chatID); err != nil {
+		t.Fatal(err)
+	}
+	e.exec(t, `INSERT INTO app.participants (account_id, jid, display_name) VALUES ($1, 'ana@s.whatsapp.net', 'Ana')`, account)
+	const ana, bob = "ana@s.whatsapp.net", "381601234567@s.whatsapp.net"
+	base := time.Now().Add(-3 * time.Hour).Truncate(time.Second)
+	ts := func(i int) int64 { return base.Add(time.Duration(i) * time.Minute).UnixMilli() }
+	reply, err := proto.Marshal(&waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+		Text: proto.String("sure"),
+		ContextInfo: &waE2E.ContextInfo{
+			StanzaID: proto.String("T1"), Participant: proto.String(ana),
+			QuotedMessage: &waE2E.Message{Conversation: proto.String("lunch?")},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed := []*archivev1.ArchivedMessage{
+		{WaId: "T1", TsMs: ts(1), SenderJid: ana, Kind: archivev1.Kind_KIND_TEXT, Text: "lunch?"},
+		{WaId: "T2", TsMs: ts(2), SenderJid: bob, Kind: archivev1.Kind_KIND_TEXT, Text: "sure", E2EMessage: reply},
+		{WaId: "T3", TsMs: ts(3), SenderJid: ana, Kind: archivev1.Kind_KIND_TEXT, Text: "secret"},
+		{WaId: "R1", TsMs: ts(4), SenderJid: bob, Kind: archivev1.Kind_KIND_REACTION, TargetWaId: "T1", Text: "👍"},
+		{WaId: "E1", TsMs: ts(5), SenderJid: ana, Kind: archivev1.Kind_KIND_EDIT, TargetWaId: "T1", Text: "lunch at 1?"},
+	}
+	staged := []*archivev1.ArchivedMessage{
+		{WaId: "D1", TsMs: ts(6), SenderJid: ana, Kind: archivev1.Kind_KIND_REVOKE, TargetWaId: "T3"},
+		{WaId: "R2", TsMs: ts(7), SenderJid: ana, Kind: archivev1.Kind_KIND_REACTION, TargetWaId: "T2", Text: "😂"},
+		{WaId: "T4", TsMs: ts(8), SenderJid: bob, Kind: archivev1.Kind_KIND_TEXT, Text: "last"},
+	}
+	insert := func(msgs []*archivev1.ArchivedMessage) {
+		var rows [][]any
+		for _, m := range msgs {
+			raw, _ := proto.Marshal(m)
+			rows = append(rows, []any{chatID, m.WaId, time.UnixMilli(m.TsMs).UTC(), m.SenderJid, m.FromMe, int16(m.Kind), m.TargetWaId, raw})
+		}
+		if _, err := e.pool.CopyFrom(ctx, pgx.Identifier{"app", "messages"},
+			[]string{"chat_id", "wa_id", "ts", "sender_jid", "from_me", "kind", "target_wa_id", "raw"}, pgx.CopyFromRows(rows)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert(sealed)
+	if _, err := e.archive.SealChatNow(ctx, chatID); err != nil {
+		t.Fatal(err)
+	}
+	insert(staged)
+
+	res, err := e.messages.ListMessages(ctx, &wabkpv1.ListMessagesRequest{ChatId: chatID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idsOut []string
+	byID := map[string]*wabkpv1.Message{}
+	for _, m := range res.Messages {
+		idsOut = append(idsOut, m.WaId)
+		byID[m.WaId] = m
+	}
+	if want := []string{"T1", "T2", "T3", "T4"}; fmt.Sprint(idsOut) != fmt.Sprint(want) {
+		t.Fatalf("messages = %v, want %v (modifiers are not listed)", idsOut, want)
+	}
+	t1 := byID["T1"]
+	if !t1.Edited || t1.Text != "lunch at 1?" || t1.EditedAt == nil || len(t1.Reactions) != 1 ||
+		t1.Reactions[0].Emoji != "👍" || t1.Reactions[0].Senders[0] != "+381601234567" {
+		t.Errorf("T1 = %v", t1)
+	}
+	t2 := byID["T2"]
+	if t2.ReplyTo == nil || t2.ReplyTo.WaId != "T1" || t2.ReplyTo.SenderName != "Ana" || t2.ReplyTo.Text != "lunch?" ||
+		len(t2.Reactions) != 1 || t2.Reactions[0].Senders[0] != "Ana" {
+		t.Errorf("T2 = %v", t2)
+	}
+	if t3 := byID["T3"]; !t3.Deleted || t3.Text != "secret" {
+		t.Errorf("T3 must be deleted and keep its text: %v", t3)
+	}
+	if t4 := byID["T4"]; t4.Edited || t4.Deleted || len(t4.Reactions) != 0 || t4.ReplyTo != nil {
+		t.Errorf("T4 = %v", t4)
+	}
+
+	// Pages are full although modifiers sit between the messages.
+	page1, err := e.messages.ListMessages(ctx, &wabkpv1.ListMessagesRequest{ChatId: chatID, Limit: 2})
+	if err != nil || len(page1.Messages) != 2 || page1.Messages[0].WaId != "T3" || page1.OlderCursor == nil {
+		t.Fatalf("page 1 = %v, %v", page1, err)
+	}
+	page2, err := e.messages.ListMessages(ctx, &wabkpv1.ListMessagesRequest{ChatId: chatID, Limit: 2, Before: page1.OlderCursor})
+	if err != nil || len(page2.Messages) != 2 || page2.Messages[0].WaId != "T1" || page2.OlderCursor != nil {
+		t.Fatalf("page 2 = %v, %v", page2, err)
+	}
+	// A message on page 2 gets the changes that came later (page 1 has them).
+	if !page2.Messages[0].Edited || len(page2.Messages[0].Reactions) != 1 {
+		t.Errorf("page 2 does not have the merged changes: %v", page2.Messages[0])
 	}
 }

@@ -399,3 +399,22 @@ func TestShouldSeal(t *testing.T) {
 		}
 	}
 }
+
+// A tiny payload has no content size in the zstd frame. It must still decode.
+func TestDecodeTinyPayload(t *testing.T) {
+	c, err := archive.NewCodec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []int{1, 20, 200, 240, 400} {
+		raw := bytes.Repeat([]byte("ab"), n)
+		blob, err := c.Encode(0, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := c.Decode(blob)
+		if err != nil || !bytes.Equal(got, raw) {
+			t.Errorf("payload of %d bytes: err = %v", len(raw), err)
+		}
+	}
+}

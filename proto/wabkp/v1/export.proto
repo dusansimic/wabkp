@@ -1,0 +1,102 @@
+syntax = "proto3";
+
+package wabkp.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wabkp/v1/backup.proto";
+
+// ExportService builds ZIP exports of backed up chats. The ZIP is made in the
+// background and stored in S3. The owner downloads it from
+// GET /files/exports/{id}.
+service ExportService {
+  // CreateExport queues an export. It returns at once.
+  rpc CreateExport(CreateExportRequest) returns (CreateExportResponse);
+  // ListExports returns the exports, newest first.
+  rpc ListExports(ListExportsRequest) returns (ListExportsResponse);
+  rpc GetExport(GetExportRequest) returns (GetExportResponse);
+  // DeleteExport deletes the row and the ZIP. A running export is stopped.
+  rpc DeleteExport(DeleteExportRequest) returns (DeleteExportResponse);
+}
+
+enum ExportFormat {
+  EXPORT_FORMAT_UNSPECIFIED = 0;
+  EXPORT_FORMAT_JSON = 1;
+  EXPORT_FORMAT_TXT = 2;
+  EXPORT_FORMAT_HTML = 3;
+}
+
+enum ExportState {
+  EXPORT_STATE_UNSPECIFIED = 0;
+  EXPORT_STATE_QUEUED = 1;
+  EXPORT_STATE_RUNNING = 2;
+  EXPORT_STATE_DONE = 3;
+  EXPORT_STATE_FAILED = 4;
+}
+
+message ExportChat {
+  int64 id = 1;
+  string name = 2;
+}
+
+message Export {
+  int64 id = 1;
+  // The chats of the export. A chat that was deleted later has an empty name.
+  repeated ExportChat chats = 2;
+  repeated ExportFormat formats = 3;
+  // Message kinds in the export. The text kind is not forced: it can be off.
+  repeated ContentKind kinds = 4;
+  // Date range. Not set: no limit.
+  google.protobuf.Timestamp from = 5;
+  google.protobuf.Timestamp to = 6;
+  ExportState state = 7;
+  // Error text of a failed export.
+  string error = 8;
+  // Size of the ZIP in bytes. It grows while the export runs.
+  int64 size_bytes = 9;
+  int32 chats_done = 10;
+  int64 messages_written = 11;
+  int64 media_written = 12;
+  google.protobuf.Timestamp created_at = 13;
+  // Not set: the export does not expire.
+  google.protobuf.Timestamp expires_at = 14;
+  // Path of the download, set when the state is DONE.
+  string download_path = 15;
+}
+
+message CreateExportRequest {
+  repeated int64 chat_ids = 1;
+  // At least one format.
+  repeated ExportFormat formats = 2;
+  // Empty means all kinds. The text kind is always exported when it is
+  // in the list or when the list is empty.
+  repeated ContentKind kinds = 3;
+  google.protobuf.Timestamp from = 4;
+  google.protobuf.Timestamp to = 5;
+}
+
+message CreateExportResponse {
+  Export export = 1;
+}
+
+message ListExportsRequest {
+  // Default 50, maximum 200.
+  int32 limit = 1;
+}
+
+message ListExportsResponse {
+  repeated Export exports = 1;
+}
+
+message GetExportRequest {
+  int64 id = 1;
+}
+
+message GetExportResponse {
+  Export export = 1;
+}
+
+message DeleteExportRequest {
+  int64 id = 1;
+}
+
+message DeleteExportResponse {}

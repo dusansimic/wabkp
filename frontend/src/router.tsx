@@ -6,6 +6,7 @@ import { fetchMe } from "@/lib/session";
 import { Accounts } from "@/routes/accounts";
 import { ChatViewer } from "@/routes/chat-viewer";
 import { Chats } from "@/routes/chats";
+import { Exports } from "@/routes/exports";
 import { LinkAccount } from "@/routes/link-account";
 import { Login } from "@/routes/login";
 import { Overview } from "@/routes/overview";
@@ -44,7 +45,7 @@ export const router = createBrowserRouter([
       { path: "accounts/:id/chats", element: <Chats /> },
       { path: "chats/:id", element: <ChatViewer /> },
       { path: "jobs", element: <Jobs /> },
-      { path: "exports", element: <Placeholder title="Exports" phase="P6" /> },
+      { path: "exports", element: <Exports /> },
       { path: "settings", element: <Settings /> },
       { path: "*", element: <Placeholder title="Not found" /> },
     ],

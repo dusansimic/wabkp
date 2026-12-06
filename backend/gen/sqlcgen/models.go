@@ -51,6 +51,26 @@ type AppChat struct {
 	UpdatedAt        pgtype.Timestamptz
 }
 
+type AppExport struct {
+	ID              int64
+	ChatIds         []int64
+	Formats         []string
+	ContentKinds    int16
+	FromTs          pgtype.Timestamptz
+	ToTs            pgtype.Timestamptz
+	State           string
+	S3Key           string
+	Size            int64
+	Error           string
+	ChatsDone       int32
+	MessagesWritten int64
+	MediaWritten    int64
+	Bytes           int64
+	CreatedAt       pgtype.Timestamptz
+	FinishedAt      pgtype.Timestamptz
+	ExpiresAt       pgtype.Timestamptz
+}
+
 type AppHistoryBlob struct {
 	ID            int64
 	AccountID     int64

@@ -257,10 +257,16 @@ func (c *Codec) Decode(blob []byte) ([]byte, error) {
 	} else if fh.DictionaryID != 0 {
 		return nil, fmt.Errorf("%w: frame needs a dictionary but the header has none", ErrCorrupt)
 	}
-	if !fh.HasFCS || fh.FrameContentSize > maxDecodedSize {
+	// Small payloads (under about 300 bytes) have no content size in the frame.
+	// The decoder limits the output size (WithDecoderMaxMemory) in this case too.
+	if fh.HasFCS && fh.FrameContentSize > maxDecodedSize {
 		return nil, fmt.Errorf("%w: bad content size", ErrCorrupt)
 	}
-	out, err := set.dec.DecodeAll(frame, make([]byte, 0, fh.FrameContentSize))
+	var hint []byte
+	if fh.HasFCS {
+		hint = make([]byte, 0, fh.FrameContentSize)
+	}
+	out, err := set.dec.DecodeAll(frame, hint)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}

@@ -42,6 +42,8 @@ type Deps struct {
 	Messages api.ChatReader
 	// Jobs runs the backup jobs. Required.
 	Jobs api.JobManager
+	// Exports creates and deletes exports. Required.
+	Exports api.ExportManager
 	// Objects opens stored objects for /files routes. Required.
 	Objects api.ObjectOpener
 	// Done is closed when the server shuts down. It ends the progress streams.
@@ -64,6 +66,7 @@ func New(deps Deps) http.Handler {
 	wabkpv1connect.RegisterBackupServiceHandler(rpc, api.BackupService{
 		Jobs: deps.Jobs, Queries: deps.Queries, Done: deps.Done, ProgressInterval: deps.ProgressInterval,
 	})
+	wabkpv1connect.RegisterExportServiceHandler(rpc, api.ExportService{Exports: deps.Exports, Queries: deps.Queries})
 	connecthttp.Mount(mux, rpc)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -72,8 +75,11 @@ func New(deps Deps) http.Handler {
 	})
 	mux.HandleFunc("GET /readyz", readyz(deps))
 
-	// Plain routes under /files/ need a session. Exports are added in a later phase.
+	// Plain routes under /files/ need a session.
 	mux.Handle("GET /files/media/{id}", deps.Auth.RequireSession(api.MediaFiles{
+		Queries: deps.Queries, Objects: deps.Objects, Log: deps.Log,
+	}))
+	mux.Handle("GET /files/exports/{id}", deps.Auth.RequireSession(api.ExportFiles{
 		Queries: deps.Queries, Objects: deps.Objects, Log: deps.Log,
 	}))
 

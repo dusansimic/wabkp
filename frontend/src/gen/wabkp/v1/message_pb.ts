@@ -12,7 +12,7 @@ import type { Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file wabkp/v1/message.proto.
  */
 export const file_wabkp_v1_message: GenFile = /*@__PURE__*/
-  fileDesc("ChZ3YWJrcC92MS9tZXNzYWdlLnByb3RvEgh3YWJrcC52MSJGCg1NZXNzYWdlQ3Vyc29yEiYKAnRzGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgV3YV9pZBgCIAEoCSKLAQoMTWVzc2FnZU1lZGlhEgoKAmlkGAEgASgDEiMKBGtpbmQYAiABKA4yFS53YWJrcC52MS5NZXNzYWdlS2luZBIQCghtaW1ldHlwZRgDIAEoCRIjCgVzdGF0ZRgEIAEoDjIULndhYmtwLnYxLk1lZGlhU3RhdGUSEwoLZmlsZV9sZW5ndGgYBSABKAMi6gEKB01lc3NhZ2USDQoFd2FfaWQYASABKAkSJgoCdHMYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNlbmRlcl9qaWQYAyABKAkSEwoLc2VuZGVyX25hbWUYBCABKAkSDwoHZnJvbV9tZRgFIAEoCBIjCgRraW5kGAYgASgOMhUud2Fia3AudjEuTWVzc2FnZUtpbmQSDAoEdGV4dBgHIAEoCRIUCgx0YXJnZXRfd2FfaWQYCCABKAkSJQoFbWVkaWEYCSABKAsyFi53YWJrcC52MS5NZXNzYWdlTWVkaWEiXgoTTGlzdE1lc3NhZ2VzUmVxdWVzdBIPCgdjaGF0X2lkGAEgASgDEicKBmJlZm9yZRgCIAEoCzIXLndhYmtwLnYxLk1lc3NhZ2VDdXJzb3ISDQoFbGltaXQYAyABKAUiagoUTGlzdE1lc3NhZ2VzUmVzcG9uc2USIwoIbWVzc2FnZXMYASADKAsyES53YWJrcC52MS5NZXNzYWdlEi0KDG9sZGVyX2N1cnNvchgCIAEoCzIXLndhYmtwLnYxLk1lc3NhZ2VDdXJzb3IquwMKC01lc3NhZ2VLaW5kEhwKGE1FU1NBR0VfS0lORF9VTlNQRUNJRklFRBAAEhUKEU1FU1NBR0VfS0lORF9URVhUEAESFgoSTUVTU0FHRV9LSU5EX0lNQUdFEAISFgoSTUVTU0FHRV9LSU5EX1ZJREVPEAMSFAoQTUVTU0FHRV9LSU5EX1BUVhAEEhYKEk1FU1NBR0VfS0lORF9WT0lDRRAFEhYKEk1FU1NBR0VfS0lORF9BVURJTxAGEhkKFU1FU1NBR0VfS0lORF9ET0NVTUVOVBAHEhgKFE1FU1NBR0VfS0lORF9TVElDS0VSEAgSGQoVTUVTU0FHRV9LSU5EX0xPQ0FUSU9OEAkSGAoUTUVTU0FHRV9LSU5EX0NPTlRBQ1QQChIVChFNRVNTQUdFX0tJTkRfUE9MTBALEhkKFU1FU1NBR0VfS0lORF9SRUFDVElPThAMEhUKEU1FU1NBR0VfS0lORF9FRElUEA0SFwoTTUVTU0FHRV9LSU5EX1JFVk9LRRAOEhcKE01FU1NBR0VfS0lORF9TWVNURU0QDxIcChhNRVNTQUdFX0tJTkRfVU5BVkFJTEFCTEUQECrmAQoKTWVkaWFTdGF0ZRIbChdNRURJQV9TVEFURV9VTlNQRUNJRklFRBAAEhcKE01FRElBX1NUQVRFX1BFTkRJTkcQARIbChdNRURJQV9TVEFURV9ET1dOTE9BRElORxACEh8KG01FRElBX1NUQVRFX1JFVFJZX1JFUVVFU1RFRBADEhYKEk1FRElBX1NUQVRFX1NUT1JFRBAEEhsKF01FRElBX1NUQVRFX1VOQVZBSUxBQkxFEAUSFwoTTUVESUFfU1RBVEVfU0tJUFBFRBAGEhYKEk1FRElBX1NUQVRFX0ZBSUxFRBAHMl8KDk1lc3NhZ2VTZXJ2aWNlEk0KDExpc3RNZXNzYWdlcxIdLndhYmtwLnYxLkxpc3RNZXNzYWdlc1JlcXVlc3QaHi53YWJrcC52MS5MaXN0TWVzc2FnZXNSZXNwb25zZUKXAQoMY29tLndhYmtwLnYxQgxNZXNzYWdlUHJvdG9QAVo4Z2l0aHViLmNvbS9kdXNhbnNpbWljL3dhYmtwL2JhY2tlbmQvZ2VuL3dhYmtwL3YxO3dhYmtwdjGiAgNXWFiqAghXYWJrcC5WMcoCCFdhYmtwXFYx4gIUV2Fia3BcVjFcR1BCTWV0YWRhdGHqAglXYWJrcDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChZ3YWJrcC92MS9tZXNzYWdlLnByb3RvEgh3YWJrcC52MSJGCg1NZXNzYWdlQ3Vyc29yEiYKAnRzGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgV3YV9pZBgCIAEoCSKLAQoMTWVzc2FnZU1lZGlhEgoKAmlkGAEgASgDEiMKBGtpbmQYAiABKA4yFS53YWJrcC52MS5NZXNzYWdlS2luZBIQCghtaW1ldHlwZRgDIAEoCRIjCgVzdGF0ZRgEIAEoDjIULndhYmtwLnYxLk1lZGlhU3RhdGUSEwoLZmlsZV9sZW5ndGgYBSABKAMiMQoPTWVzc2FnZVJlYWN0aW9uEg0KBWVtb2ppGAEgASgJEg8KB3NlbmRlcnMYAiADKAkiZQoMTWVzc2FnZVJlcGx5Eg0KBXdhX2lkGAEgASgJEhMKC3NlbmRlcl9uYW1lGAIgASgJEiMKBGtpbmQYAyABKA4yFS53YWJrcC52MS5NZXNzYWdlS2luZBIMCgR0ZXh0GAQgASgJIi4KC01lc3NhZ2VQb2xsEg8KB29wdGlvbnMYASADKAkSDgoGdm90ZXJzGAIgASgFIsoDCgdNZXNzYWdlEg0KBXdhX2lkGAEgASgJEiYKAnRzGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzZW5kZXJfamlkGAMgASgJEhMKC3NlbmRlcl9uYW1lGAQgASgJEg8KB2Zyb21fbWUYBSABKAgSIwoEa2luZBgGIAEoDjIVLndhYmtwLnYxLk1lc3NhZ2VLaW5kEgwKBHRleHQYByABKAkSFAoMdGFyZ2V0X3dhX2lkGAggASgJEiUKBW1lZGlhGAkgASgLMhYud2Fia3AudjEuTWVzc2FnZU1lZGlhEg4KBmVkaXRlZBgKIAEoCBItCgllZGl0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2RlbGV0ZWQYDCABKAgSLAoJcmVhY3Rpb25zGA0gAygLMhkud2Fia3AudjEuTWVzc2FnZVJlYWN0aW9uEigKCHJlcGx5X3RvGA4gASgLMhYud2Fia3AudjEuTWVzc2FnZVJlcGx5EhEKCWZpbGVfbmFtZRgPIAEoCRIjCgRwb2xsGBAgASgLMhUud2Fia3AudjEuTWVzc2FnZVBvbGwiXgoTTGlzdE1lc3NhZ2VzUmVxdWVzdBIPCgdjaGF0X2lkGAEgASgDEicKBmJlZm9yZRgCIAEoCzIXLndhYmtwLnYxLk1lc3NhZ2VDdXJzb3ISDQoFbGltaXQYAyABKAUiagoUTGlzdE1lc3NhZ2VzUmVzcG9uc2USIwoIbWVzc2FnZXMYASADKAsyES53YWJrcC52MS5NZXNzYWdlEi0KDG9sZGVyX2N1cnNvchgCIAEoCzIXLndhYmtwLnYxLk1lc3NhZ2VDdXJzb3IquwMKC01lc3NhZ2VLaW5kEhwKGE1FU1NBR0VfS0lORF9VTlNQRUNJRklFRBAAEhUKEU1FU1NBR0VfS0lORF9URVhUEAESFgoSTUVTU0FHRV9LSU5EX0lNQUdFEAISFgoSTUVTU0FHRV9LSU5EX1ZJREVPEAMSFAoQTUVTU0FHRV9LSU5EX1BUVhAEEhYKEk1FU1NBR0VfS0lORF9WT0lDRRAFEhYKEk1FU1NBR0VfS0lORF9BVURJTxAGEhkKFU1FU1NBR0VfS0lORF9ET0NVTUVOVBAHEhgKFE1FU1NBR0VfS0lORF9TVElDS0VSEAgSGQoVTUVTU0FHRV9LSU5EX0xPQ0FUSU9OEAkSGAoUTUVTU0FHRV9LSU5EX0NPTlRBQ1QQChIVChFNRVNTQUdFX0tJTkRfUE9MTBALEhkKFU1FU1NBR0VfS0lORF9SRUFDVElPThAMEhUKEU1FU1NBR0VfS0lORF9FRElUEA0SFwoTTUVTU0FHRV9LSU5EX1JFVk9LRRAOEhcKE01FU1NBR0VfS0lORF9TWVNURU0QDxIcChhNRVNTQUdFX0tJTkRfVU5BVkFJTEFCTEUQECrmAQoKTWVkaWFTdGF0ZRIbChdNRURJQV9TVEFURV9VTlNQRUNJRklFRBAAEhcKE01FRElBX1NUQVRFX1BFTkRJTkcQARIbChdNRURJQV9TVEFURV9ET1dOTE9BRElORxACEh8KG01FRElBX1NUQVRFX1JFVFJZX1JFUVVFU1RFRBADEhYKEk1FRElBX1NUQVRFX1NUT1JFRBAEEhsKF01FRElBX1NUQVRFX1VOQVZBSUxBQkxFEAUSFwoTTUVESUFfU1RBVEVfU0tJUFBFRBAGEhYKEk1FRElBX1NUQVRFX0ZBSUxFRBAHMl8KDk1lc3NhZ2VTZXJ2aWNlEk0KDExpc3RNZXNzYWdlcxIdLndhYmtwLnYxLkxpc3RNZXNzYWdlc1JlcXVlc3QaHi53YWJrcC52MS5MaXN0TWVzc2FnZXNSZXNwb25zZUKXAQoMY29tLndhYmtwLnYxQgxNZXNzYWdlUHJvdG9QAVo4Z2l0aHViLmNvbS9kdXNhbnNpbWljL3dhYmtwL2JhY2tlbmQvZ2VuL3dhYmtwL3YxO3dhYmtwdjGiAgNXWFiqAghXYWJrcC5WMcoCCFdhYmtwXFYx4gIUV2Fia3BcVjFcR1BCTWV0YWRhdGHqAglXYWJrcDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * MessageCursor is a position in the message order (ts, wa_id).
@@ -76,6 +76,92 @@ export const MessageMediaSchema: GenMessage<MessageMedia> = /*@__PURE__*/
   messageDesc(file_wabkp_v1_message, 1);
 
 /**
+ * MessageReaction is one emoji with the people who used it.
+ *
+ * @generated from message wabkp.v1.MessageReaction
+ */
+export type MessageReaction = Message$1<"wabkp.v1.MessageReaction"> & {
+  /**
+   * @generated from field: string emoji = 1;
+   */
+  emoji: string;
+
+  /**
+   * Names of the senders, in the order of their reactions.
+   *
+   * @generated from field: repeated string senders = 2;
+   */
+  senders: string[];
+};
+
+/**
+ * Describes the message wabkp.v1.MessageReaction.
+ * Use `create(MessageReactionSchema)` to create a new message.
+ */
+export const MessageReactionSchema: GenMessage<MessageReaction> = /*@__PURE__*/
+  messageDesc(file_wabkp_v1_message, 2);
+
+/**
+ * MessageReply is the message that a message answers.
+ *
+ * @generated from message wabkp.v1.MessageReply
+ */
+export type MessageReply = Message$1<"wabkp.v1.MessageReply"> & {
+  /**
+   * @generated from field: string wa_id = 1;
+   */
+  waId: string;
+
+  /**
+   * @generated from field: string sender_name = 2;
+   */
+  senderName: string;
+
+  /**
+   * @generated from field: wabkp.v1.MessageKind kind = 3;
+   */
+  kind: MessageKind;
+
+  /**
+   * A short preview of the quoted content.
+   *
+   * @generated from field: string text = 4;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message wabkp.v1.MessageReply.
+ * Use `create(MessageReplySchema)` to create a new message.
+ */
+export const MessageReplySchema: GenMessage<MessageReply> = /*@__PURE__*/
+  messageDesc(file_wabkp_v1_message, 3);
+
+/**
+ * @generated from message wabkp.v1.MessagePoll
+ */
+export type MessagePoll = Message$1<"wabkp.v1.MessagePoll"> & {
+  /**
+   * @generated from field: repeated string options = 1;
+   */
+  options: string[];
+
+  /**
+   * Number of people who voted. Votes are encrypted, so the chosen options are not known.
+   *
+   * @generated from field: int32 voters = 2;
+   */
+  voters: number;
+};
+
+/**
+ * Describes the message wabkp.v1.MessagePoll.
+ * Use `create(MessagePollSchema)` to create a new message.
+ */
+export const MessagePollSchema: GenMessage<MessagePoll> = /*@__PURE__*/
+  messageDesc(file_wabkp_v1_message, 4);
+
+/**
  * @generated from message wabkp.v1.Message
  */
 export type Message = Message$1<"wabkp.v1.Message"> & {
@@ -129,6 +215,51 @@ export type Message = Message$1<"wabkp.v1.Message"> & {
    * @generated from field: wabkp.v1.MessageMedia media = 9;
    */
   media?: MessageMedia | undefined;
+
+  /**
+   * The text is the last edit. Set if the message was edited.
+   *
+   * @generated from field: bool edited = 10;
+   */
+  edited: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp edited_at = 11;
+   */
+  editedAt?: Timestamp | undefined;
+
+  /**
+   * The message was deleted for everyone. The original content is kept.
+   *
+   * @generated from field: bool deleted = 12;
+   */
+  deleted: boolean;
+
+  /**
+   * @generated from field: repeated wabkp.v1.MessageReaction reactions = 13;
+   */
+  reactions: MessageReaction[];
+
+  /**
+   * Not set if the message is not a reply.
+   *
+   * @generated from field: wabkp.v1.MessageReply reply_to = 14;
+   */
+  replyTo?: MessageReply | undefined;
+
+  /**
+   * File name of a document.
+   *
+   * @generated from field: string file_name = 15;
+   */
+  fileName: string;
+
+  /**
+   * Not set if the message is not a poll.
+   *
+   * @generated from field: wabkp.v1.MessagePoll poll = 16;
+   */
+  poll?: MessagePoll | undefined;
 };
 
 /**
@@ -136,7 +267,7 @@ export type Message = Message$1<"wabkp.v1.Message"> & {
  * Use `create(MessageSchema)` to create a new message.
  */
 export const MessageSchema: GenMessage<Message> = /*@__PURE__*/
-  messageDesc(file_wabkp_v1_message, 2);
+  messageDesc(file_wabkp_v1_message, 5);
 
 /**
  * @generated from message wabkp.v1.ListMessagesRequest
@@ -167,14 +298,15 @@ export type ListMessagesRequest = Message$1<"wabkp.v1.ListMessagesRequest"> & {
  * Use `create(ListMessagesRequestSchema)` to create a new message.
  */
 export const ListMessagesRequestSchema: GenMessage<ListMessagesRequest> = /*@__PURE__*/
-  messageDesc(file_wabkp_v1_message, 3);
+  messageDesc(file_wabkp_v1_message, 6);
 
 /**
  * @generated from message wabkp.v1.ListMessagesResponse
  */
 export type ListMessagesResponse = Message$1<"wabkp.v1.ListMessagesResponse"> & {
   /**
-   * Oldest first.
+   * Oldest first. Reactions, edits and revokes are merged into the messages
+   * they change and are not listed on their own.
    *
    * @generated from field: repeated wabkp.v1.Message messages = 1;
    */
@@ -193,7 +325,7 @@ export type ListMessagesResponse = Message$1<"wabkp.v1.ListMessagesResponse"> & 
  * Use `create(ListMessagesResponseSchema)` to create a new message.
  */
 export const ListMessagesResponseSchema: GenMessage<ListMessagesResponse> = /*@__PURE__*/
-  messageDesc(file_wabkp_v1_message, 4);
+  messageDesc(file_wabkp_v1_message, 7);
 
 /**
  * MessageKind is the type of a message. The numbers are the same as in the

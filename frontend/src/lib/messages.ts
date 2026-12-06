@@ -3,6 +3,8 @@ import { isSameDay } from "date-fns";
 import {
   type ListMessagesResponse,
   type Message,
+  type MessageReaction,
+  type MessageReply,
   MediaState,
   MessageKind,
 } from "@/gen/wabkp/v1/message_pb";
@@ -150,4 +152,24 @@ export function buildRows(messages: Message[], isGroup: boolean): Row[] {
     prev = message;
   }
   return rows;
+}
+
+/** The text of a reaction chip: the emoji and the count if more than one person used it. */
+export function reactionLabel(r: Pick<MessageReaction, "emoji" | "senders">): string {
+  return r.senders.length > 1 ? `${r.emoji} ${r.senders.length}` : r.emoji;
+}
+
+/** The hover text of a reaction chip: who reacted. */
+export function reactionTitle(r: Pick<MessageReaction, "senders">): string {
+  return r.senders.join(", ");
+}
+
+/** The preview line of a quoted message: its text, or the name of its kind. */
+export function quoteText(r: Pick<MessageReply, "text" | "kind">): string {
+  return r.text || kindLabel(r.kind);
+}
+
+/** The name above a quote. */
+export function quoteSender(r: Pick<MessageReply, "senderName">): string {
+  return r.senderName || "Unknown";
 }

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'">
+<title>Weekend Trip - 2026-12</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #efeae2;
+  --panel: #f7f5f1;
+  --text: #111b21;
+  --muted: #667781;
+  --in: #ffffff;
+  --out: #d9fdd3;
+  --sys: #fff5c4;
+  --accent: #027eb5;
+  --border: #d1d7db;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b141a;
+    --panel: #111b21;
+    --text: #e9edef;
+    --muted: #8696a0;
+    --in: #202c33;
+    --out: #005c4b;
+    --sys: #3a3a1c;
+    --accent: #53bdeb;
+    --border: #2a3942;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+header.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+header.top h1 { font-size: 17px; margin: 0; flex: 1 1 auto; }
+header.top nav { display: flex; gap: 12px; }
+main { max-width: 860px; margin: 0 auto; padding: 12px 12px 48px; }
+.day { text-align: center; margin: 14px 0 8px; }
+.day span {
+  background: var(--panel);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+}
+.sys {
+  margin: 8px auto;
+  max-width: 80%;
+  text-align: center;
+  background: var(--sys);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.row { display: flex; margin: 2px 0; }
+.row.out { justify-content: flex-end; }
+.bubble {
+  max-width: min(85%, 640px);
+  background: var(--in);
+  border-radius: 10px;
+  padding: 6px 9px 4px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.13);
+  overflow-wrap: anywhere;
+}
+.row.out .bubble { background: var(--out); }
+.who { font-size: 13px; font-weight: 600; color: var(--accent); }
+.text { white-space: pre-wrap; }
+.quote {
+  display: flex;
+  flex-direction: column;
+  border-left: 4px solid var(--accent);
+  background: rgb(127 127 127 / 0.15);
+  border-radius: 4px;
+  padding: 3px 8px;
+  margin: 2px 0 4px;
+  font-size: 13px;
+}
+.quote span { color: var(--muted); white-space: pre-wrap; }
+.bubble img, .bubble video { display: block; max-width: 100%; max-height: 420px; border-radius: 6px; margin: 2px 0; }
+.bubble img.sticker { max-height: 160px; }
+.bubble audio { display: block; width: min(100%, 320px); margin: 2px 0; }
+.missing { color: var(--muted); font-style: italic; }
+.doc { display: inline-block; padding: 6px 0; }
+.meta { text-align: right; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.meta .flag { margin-right: 6px; font-style: italic; }
+.deleted .text, .deleted .doc { text-decoration: line-through; text-decoration-color: rgb(127 127 127 / 0.6); }
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.reactions span {
+  background: rgb(127 127 127 / 0.18);
+  border-radius: 10px;
+  padding: 0 7px;
+  font-size: 13px;
+  cursor: default;
+}
+.history { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.history summary { cursor: pointer; }
+.chatlist { list-style: none; padding: 0; margin: 0; }
+.chatlist > li {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 10px 0;
+}
+.chatlist h2 { font-size: 16px; margin: 0 0 2px; }
+.chatlist p { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+.months { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="top">
+<h1>Weekend Trip <small>(2026-12, UTC)</small></h1>
+<nav>
+<a href="../../index.html">All chats</a>
+<a href="2026-11.html" rel="prev">&larr; 2026-11</a>
+
+</nav>
+</header>
+<main>
+<div class="day"><span>Tuesday, 1 December 2026</span></div>
+<div class="row in" id="m-M07">
+<div class="bubble k-document">
+<div class="who">Bobby</div>
+<a class="doc" href="../../media/dd/dd44444444444444444444444444444444444444444444444444444444444444.pdf" download="packing list.pdf">packing list.pdf (8 B)</a><div class="text">Packing list</div>
+<div class="meta">08:00</div>
+</div>
+</div>
+<div class="row in" id="m-M08">
+<div class="bubble k-video">
+<div class="who">Bobby</div>
+<video controls preload="none" src="../../media/cc/cc33333333333333333333333333333333333333333333333333333333333333.mp4"></video><div class="text">Drive there</div>
+<div class="meta">08:01</div>
+</div>
+</div>
+<div class="row in" id="m-M09">
+<div class="bubble k-sticker">
+<div class="who">&#43;381603333333</div>
+<a href="../../media/ee/ee55555555555555555555555555555555555555555555555555555555555555.webp"><img class="sticker" src="../../media/ee/ee55555555555555555555555555555555555555555555555555555555555555.webp" loading="lazy" alt="sticker"></a>
+<div class="meta">08:02</div>
+</div>
+</div>
+<div class="row in" id="m-M10">
+<div class="bubble k-image">
+<div class="who">&#43;381603333333</div>
+<div class="missing">&lt;media not available&gt;</div><div class="text">lost one</div>
+<div class="meta">08:03</div>
+</div>
+</div>
+<div class="row in" id="m-M11">
+<div class="bubble k-image">
+<div class="who">&#43;381603333333</div>
+<div class="missing">&lt;media not available&gt;</div><div class="text">failed one</div>
+<div class="meta">08:04</div>
+</div>
+</div>
+<div class="day"><span>Sunday, 6 December 2026</span></div>
+<div class="row in" id="m-M12">
+<div class="bubble k-location">
+<div class="who">Alice Smith</div>
+<div class="text"><a href="https://www.openstreetmap.org/?mlat=43.4125&amp;mlon=20.8997#map=16/43.4125/20.8997">Location 43.412500, 20.899700</a><br>Mountain Cabin</div>
+<div class="meta">14:03</div>
+</div>
+</div>
+<div class="row in" id="m-M13">
+<div class="bubble k-contact">
+<div class="who">Bobby</div>
+<div class="text">Contact: Ranger Joe</div>
+<div class="meta">14:05</div>
+</div>
+</div>
+<div class="row in" id="m-M14">
+<div class="bubble k-poll">
+<div class="who">Alice Smith</div>
+<div class="text">Poll: Dinner?</div><ul><li>Pizza</li><li>Grill</li></ul><div class="missing">2 voted</div>
+<div class="meta">15:00</div>
+</div>
+</div>
+<div class="row in" id="m-M15">
+<div class="bubble k-text">
+<div class="who">&#43;381603333333</div>
+<div class="text">&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &amp; &#34;quotes&#34; &lt;b&gt;bold&lt;/b&gt;</div>
+<div class="meta">15:30</div>
+</div>
+</div>
+<div class="row in" id="m-M16">
+<div class="bubble k-text deleted">
+<div class="who">Bobby</div>
+<div class="text">Delete me</div>
+<div class="meta"><span class="flag">deleted</span>16:00</div>
+</div>
+</div>
+<div class="row in" id="m-M17">
+<div class="bubble k-unavailable">
+<div class="who">Alice Smith</div>
+<div class="missing">message not available</div>
+<div class="meta">16:30</div>
+</div>
+</div>
+<div class="row in" id="m-M18">
+<div class="bubble k-revoke deleted">
+<div class="who">&#43;381603333333</div>
+<div class="missing">This message was deleted</div>
+<div class="meta"><span class="flag">deleted</span>16:40</div>
+</div>
+</div>
+<div class="day"><span>Monday, 7 December 2026</span></div>
+<div class="sys" id="m-S2">system message <small>07:00</small></div>
+<div class="row in" id="m-M19">
+<div class="bubble k-text">
+<div class="who">Alice Smith</div>
+<div class="text">Good morning ☀️</div>
+<div class="meta">07:05</div>
+</div>
+</div>
+</main>
+<header class="top">
+<nav>
+<a href="../../index.html">All chats</a>
+<a href="2026-11.html" rel="prev">&larr; 2026-11</a>
+
+</nav>
+</header>
+</body>
+</html>

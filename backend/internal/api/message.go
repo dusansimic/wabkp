@@ -16,6 +16,7 @@ import (
 	wabkpv1 "github.com/dusansimic/wabkp/backend/gen/wabkp/v1"
 	"github.com/dusansimic/wabkp/backend/gen/wabkp/v1/wabkpv1connect"
 	"github.com/dusansimic/wabkp/backend/internal/archive"
+	"github.com/dusansimic/wabkp/backend/internal/export"
 )
 
 const (
@@ -23,9 +24,13 @@ const (
 	maxMessagePageSize     = 200
 )
 
-// ChatReader reads the messages of a chat, newest first. archive.Service does.
+// ChatReader reads the messages of a chat. archive.Service does.
 type ChatReader interface {
+	// ReadChat returns messages older than the cursor, newest first.
 	ReadChat(ctx context.Context, chatID int64, before *archive.Cursor, limit int) ([]*archivev1.ArchivedMessage, error)
+	// ReadModifiers returns the edits, revokes, reactions and poll votes of
+	// the given messages, oldest first.
+	ReadModifiers(ctx context.Context, chatID int64, targets []string) ([]*archivev1.ArchivedMessage, error)
 }
 
 // MessageService implements wabkp.v1.MessageService.
@@ -75,11 +80,31 @@ func (s MessageService) ListMessages(ctx context.Context, req *wabkpv1.ListMessa
 		before = &archive.Cursor{TsMs: c.GetTs().AsTime().UnixMilli(), WaID: c.GetWaId()}
 	}
 
-	// One more message than asked tells if older messages exist.
-	msgs, err := s.Reader.ReadChat(ctx, chat.ID, before, limit+1)
-	if err != nil {
-		return nil, internalErr(err)
+	// Reactions, edits and revokes are not listed. They change other messages.
+	// Collect limit+1 visible messages (one more tells if older ones exist).
+	// The rows that are skipped do not count, so a page is always full.
+	var visible []*archivev1.ArchivedMessage
+	for len(visible) <= limit {
+		batch := limit + 1 - len(visible)
+		if batch < 50 {
+			batch = 50
+		}
+		rows, err := s.Reader.ReadChat(ctx, chat.ID, before, batch)
+		if err != nil {
+			return nil, internalErr(err)
+		}
+		for _, m := range rows {
+			if !export.IsModifier(m) {
+				visible = append(visible, m)
+			}
+		}
+		if len(rows) < batch {
+			break // no older rows
+		}
+		last := rows[len(rows)-1]
+		before = &archive.Cursor{TsMs: last.GetTsMs(), WaID: last.GetWaId()}
 	}
+	msgs := visible
 	out := &wabkpv1.ListMessagesResponse{}
 	if len(msgs) > limit {
 		msgs = msgs[:limit]
@@ -88,30 +113,72 @@ func (s MessageService) ListMessages(ctx context.Context, req *wabkpv1.ListMessa
 	}
 	slices.Reverse(msgs) // oldest first for the page
 
+	// Apply the changes. They are newer than their messages, so the page
+	// does not contain them. They are found through the target index.
+	ids := make([]string, len(msgs))
+	for i, m := range msgs {
+		ids[i] = m.GetWaId()
+	}
+	mods, err := s.Reader.ReadModifiers(ctx, chat.ID, ids)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	index := export.NewIndex()
+	for _, m := range mods {
+		index.Add(m)
+	}
+	merged := make([]*export.Merged, len(msgs))
+	for i, m := range msgs {
+		merged[i] = index.Apply(m)
+	}
+
 	media, err := s.mediaFor(ctx, chat.AccountID, msgs)
 	if err != nil {
 		return nil, internalErr(err)
 	}
-	names, err := s.namesFor(ctx, chat.AccountID, msgs)
+	names, err := s.namesFor(ctx, chat.AccountID, merged)
 	if err != nil {
 		return nil, internalErr(err)
 	}
 	out.Messages = make([]*wabkpv1.Message, len(msgs))
-	for i, m := range msgs {
+	for i, mg := range merged {
+		m := mg.Msg
 		pm := &wabkpv1.Message{
 			WaId:       m.GetWaId(),
 			Ts:         timestamppb.New(msgTime(m)),
 			SenderJid:  m.GetSenderJid(),
 			FromMe:     m.GetFromMe(),
 			Kind:       wabkpv1.MessageKind(m.GetKind()),
-			Text:       m.GetText(),
+			Text:       mg.Text,
 			TargetWaId: m.GetTargetWaId(),
+			Edited:     mg.Edited,
+			Deleted:    mg.Deleted,
+			FileName:   mg.FileName,
+		}
+		if mg.Edited {
+			pm.EditedAt = timestamppb.New(mg.EditedAt)
 		}
 		if !m.GetFromMe() {
-			pm.SenderName = names[m.GetSenderJid()]
+			pm.SenderName = names.Name(m.GetSenderJid(), false)
 		}
 		if m.GetMediaSha256() != "" {
 			pm.Media = media[m.GetMediaSha256()]
+		}
+		for _, r := range mg.Reactions {
+			pr := &wabkpv1.MessageReaction{Emoji: r.Emoji}
+			for _, sd := range r.Senders {
+				pr.Senders = append(pr.Senders, names.Name(sd.JID, sd.FromMe))
+			}
+			pm.Reactions = append(pm.Reactions, pr)
+		}
+		if mg.Reply != nil {
+			pm.ReplyTo = &wabkpv1.MessageReply{
+				WaId: mg.Reply.WaID, SenderName: names.Name(mg.Reply.SenderJID, false),
+				Kind: wabkpv1.MessageKind(mg.Reply.Kind), Text: mg.Reply.Text,
+			}
+		}
+		if mg.Poll != nil {
+			pm.Poll = &wabkpv1.MessagePoll{Options: mg.Poll.Options, Voters: int32(mg.Poll.Voters)}
 		}
 		out.Messages[i] = pm
 	}
@@ -153,39 +220,26 @@ func (s MessageService) mediaFor(ctx context.Context, accountID int64, msgs []*a
 	return out, nil
 }
 
-// namesFor returns the display names of the senders, by sender JID.
-func (s MessageService) namesFor(ctx context.Context, accountID int64, msgs []*archivev1.ArchivedMessage) (map[string]string, error) {
+// namesFor loads the names of all senders that the page shows: authors,
+// quoted authors and people who reacted.
+func (s MessageService) namesFor(ctx context.Context, accountID int64, merged []*export.Merged) (*export.Names, error) {
 	var jids []string
-	seen := map[string]bool{}
-	for _, m := range msgs {
-		j := m.GetSenderJid()
-		if j == "" || m.GetFromMe() || seen[j] {
-			continue
+	for _, mg := range merged {
+		if !mg.Msg.GetFromMe() {
+			jids = append(jids, mg.Msg.GetSenderJid())
 		}
-		seen[j] = true
-		jids = append(jids, j)
-	}
-	out := make(map[string]string, len(jids))
-	if len(jids) == 0 {
-		return out, nil
-	}
-	rows, err := s.Queries.ListParticipantNames(ctx, sqlcgen.ListParticipantNamesParams{AccountID: accountID, Jids: jids})
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		name := r.DisplayName
-		if name == "" {
-			name = r.PushName
+		if mg.Reply != nil {
+			jids = append(jids, mg.Reply.SenderJID)
 		}
-		if name == "" {
-			continue
-		}
-		for _, j := range []string{r.Jid, r.AltJid} {
-			if seen[j] {
-				out[j] = name
+		for _, r := range mg.Reactions {
+			for _, sd := range r.Senders {
+				jids = append(jids, sd.JID)
 			}
 		}
 	}
-	return out, nil
+	names := export.NewNames(s.Queries, accountID)
+	if err := names.Load(ctx, jids); err != nil {
+		return nil, err
+	}
+	return names, nil
 }

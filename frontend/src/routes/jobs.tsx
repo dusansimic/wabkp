@@ -4,9 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { MoreHorizontalIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { BackupDialog } from "@/components/backup-dialog";
+import { ExportDialog } from "@/components/export-dialog";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -66,6 +67,8 @@ export function Jobs() {
   const [editing, setEditing] = useState<Job | undefined>();
   const [deleting, setDeleting] = useState<Job | undefined>();
   const [deleteData, setDeleteData] = useState(false);
+  const [exporting, setExporting] = useState<Job | undefined>();
+  const navigate = useNavigate();
 
   const pause = useAction(
     (id) => client.pauseJob({ id }),
@@ -142,6 +145,7 @@ export function Jobs() {
                   onAgain={() => again.mutate(job.id)}
                   onRetry={() => retry.mutate(job.id)}
                   onEdit={() => setEditing(job)}
+                  onExport={() => setExporting(job)}
                   onDelete={() => {
                     setDeleteData(false);
                     setDeleting(job);
@@ -170,6 +174,15 @@ export function Jobs() {
               throw err;
             }
           }}
+        />
+      )}
+
+      {exporting && (
+        <ExportDialog
+          open
+          onOpenChange={(o) => !o && setExporting(undefined)}
+          initialChats={[{ id: exporting.chatId, name: exporting.chatName }]}
+          onCreated={() => void navigate("/exports")}
         />
       )}
 
@@ -219,6 +232,7 @@ interface RowProps {
   onAgain: () => void;
   onRetry: () => void;
   onEdit: () => void;
+  onExport: () => void;
   onDelete: () => void;
 }
 
@@ -304,6 +318,7 @@ function JobRow({ job, progress, ...act }: RowProps) {
               <DropdownMenuItem onClick={act.onRetry}>Retry failed media</DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={act.onEdit}>Edit</DropdownMenuItem>
+            <DropdownMenuItem onClick={act.onExport}>Export</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={act.onDelete}>
               Delete

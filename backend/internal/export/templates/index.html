@@ -1,0 +1,23 @@
+{{define "index"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'">
+<title>WhatsApp export</title>
+{{template "style"}}
+</head>
+<body>
+<header class="top"><h1>WhatsApp export</h1><small>Exported {{.ExportedAt}} (all times are UTC)</small></header>
+<main>
+<ul class="chatlist">
+{{range .Chats}}<li>
+<h2>{{.Name}}</h2>
+<p>{{.Kind}} &middot; {{.Count}} messages{{if .Count}} &middot; {{.First}} &ndash; {{.Last}}{{end}}</p>
+{{if .Months}}<div class="months">{{$slug := .Slug}}{{range .Months}}<a href="chats/{{$slug}}/{{.}}.html">{{.}}</a>{{end}}</div>{{end}}
+</li>
+{{end}}</ul>
+</main>
+</body>
+</html>
+{{end}}

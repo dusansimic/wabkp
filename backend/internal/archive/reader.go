@@ -99,6 +99,14 @@ var errSegmentGone = errors.New("archive: segment object is gone")
 
 // loadSegment returns the decoded messages of a segment, from the cache or from S3.
 func (s *Service) loadSegment(ctx context.Context, seg sqlcgen.AppSegment) (*decodedSegment, error) {
+	return s.loadSegmentCached(ctx, seg, true)
+}
+
+// loadSegmentCached is loadSegment. With keep false a segment that was read
+// from S3 is not put in the cache. A long sequential read (export) uses this:
+// it reads each segment once per pass and would only push out the segments
+// that the viewer needs.
+func (s *Service) loadSegmentCached(ctx context.Context, seg sqlcgen.AppSegment, keep bool) (*decodedSegment, error) {
 	if d, ok := s.cache.get(seg.ID); ok {
 		return d, nil
 	}
@@ -120,7 +128,9 @@ func (s *Service) loadSegment(ctx context.Context, seg sqlcgen.AppSegment) (*dec
 		return nil, fmt.Errorf("segment %d: %w: %d messages, index says %d", seg.ID, ErrCorrupt, len(decoded.Messages), seg.MsgCount)
 	}
 	d := &decodedSegment{msgs: decoded.Messages, cost: seg.RawBytes}
-	s.cache.put(seg.ID, d)
+	if keep {
+		s.cache.put(seg.ID, d)
+	}
 	return d, nil
 }
 

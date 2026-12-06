@@ -2,7 +2,17 @@ import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { expect, test } from "vitest";
 import { MediaState, MessageKind, MessageSchema } from "@/gen/wabkp/v1/message_pb";
-import { buildRows, flattenPages, kindLabel, mediaStateStyle, senderLabel } from "./messages";
+import {
+  buildRows,
+  flattenPages,
+  kindLabel,
+  mediaStateStyle,
+  quoteSender,
+  quoteText,
+  reactionLabel,
+  reactionTitle,
+  senderLabel,
+} from "./messages";
 
 function msg(id: string, date: string, extra: MessageInitShape<typeof MessageSchema> = {}) {
   return create(MessageSchema, { waId: id, ts: timestampFromDate(new Date(date)), ...extra });
@@ -56,4 +66,17 @@ test("labels", () => {
   expect(kindLabel(MessageKind.UNSPECIFIED)).toBe("Message");
   expect(mediaStateStyle(MediaState.STORED).label).toBe("Stored");
   expect(mediaStateStyle(MediaState.UNAVAILABLE).label).toBe("Unavailable");
+});
+
+test("reaction chips show a count only for many people", () => {
+  expect(reactionLabel({ emoji: "👍", senders: ["Ann"] })).toBe("👍");
+  expect(reactionLabel({ emoji: "👍", senders: ["Ann", "Bob"] })).toBe("👍 2");
+  expect(reactionTitle({ senders: ["Ann", "Bob"] })).toBe("Ann, Bob");
+});
+
+test("quote preview falls back to the kind", () => {
+  expect(quoteText({ text: "lunch?", kind: MessageKind.TEXT })).toBe("lunch?");
+  expect(quoteText({ text: "", kind: MessageKind.IMAGE })).toBe("Photo");
+  expect(quoteSender({ senderName: "" })).toBe("Unknown");
+  expect(quoteSender({ senderName: "Ann" })).toBe("Ann");
 });

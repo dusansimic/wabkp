@@ -63,6 +63,28 @@ message MessageMedia {
   int64 file_length = 5;
 }
 
+// MessageReaction is one emoji with the people who used it.
+message MessageReaction {
+  string emoji = 1;
+  // Names of the senders, in the order of their reactions.
+  repeated string senders = 2;
+}
+
+// MessageReply is the message that a message answers.
+message MessageReply {
+  string wa_id = 1;
+  string sender_name = 2;
+  MessageKind kind = 3;
+  // A short preview of the quoted content.
+  string text = 4;
+}
+
+message MessagePoll {
+  repeated string options = 1;
+  // Number of people who voted. Votes are encrypted, so the chosen options are not known.
+  int32 voters = 2;
+}
+
 message Message {
   string wa_id = 1;
   google.protobuf.Timestamp ts = 2;
@@ -76,6 +98,18 @@ message Message {
   string target_wa_id = 8;
   // Not set if the message has no media file.
   MessageMedia media = 9;
+  // The text is the last edit. Set if the message was edited.
+  bool edited = 10;
+  google.protobuf.Timestamp edited_at = 11;
+  // The message was deleted for everyone. The original content is kept.
+  bool deleted = 12;
+  repeated MessageReaction reactions = 13;
+  // Not set if the message is not a reply.
+  MessageReply reply_to = 14;
+  // File name of a document.
+  string file_name = 15;
+  // Not set if the message is not a poll.
+  MessagePoll poll = 16;
 }
 
 message ListMessagesRequest {
@@ -87,7 +121,8 @@ message ListMessagesRequest {
 }
 
 message ListMessagesResponse {
-  // Oldest first.
+  // Oldest first. Reactions, edits and revokes are merged into the messages
+  // they change and are not listed on their own.
   repeated Message messages = 1;
   // Set if older messages exist. Pass it as before for the next page.
   MessageCursor older_cursor = 2;
