@@ -1,0 +1,255 @@
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useInfiniteQuery, useQuery } from "@connectrpc/connect-query";
+import { format } from "date-fns";
+import {
+  ArrowLeftIcon,
+  BanIcon,
+  BarChart3Icon,
+  ContactIcon,
+  FileTextIcon,
+  HeadphonesIcon,
+  ImageIcon,
+  InfoIcon,
+  MapPinIcon,
+  MicIcon,
+  PencilIcon,
+  SmilePlusIcon,
+  StickerIcon,
+  VideoIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { Link, useParams } from "react-router";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChatKind, ChatService } from "@/gen/wabkp/v1/chat_pb";
+import { type Message, MessageKind, MessageService } from "@/gen/wabkp/v1/message_pb";
+import { chatTitle } from "@/lib/chats";
+import {
+  type Row,
+  buildRows,
+  flattenPages,
+  kindLabel,
+  mediaStateStyle,
+  senderColor,
+  senderLabel,
+} from "@/lib/messages";
+import { formatBytes } from "@/lib/storage";
+import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 50;
+
+const KIND_ICONS: Partial<Record<MessageKind, LucideIcon>> = {
+  [MessageKind.IMAGE]: ImageIcon,
+  [MessageKind.VIDEO]: VideoIcon,
+  [MessageKind.PTV]: VideoIcon,
+  [MessageKind.VOICE]: MicIcon,
+  [MessageKind.AUDIO]: HeadphonesIcon,
+  [MessageKind.DOCUMENT]: FileTextIcon,
+  [MessageKind.STICKER]: StickerIcon,
+  [MessageKind.LOCATION]: MapPinIcon,
+  [MessageKind.CONTACT]: ContactIcon,
+  [MessageKind.POLL]: BarChart3Icon,
+  [MessageKind.REACTION]: SmilePlusIcon,
+  [MessageKind.EDIT]: PencilIcon,
+  [MessageKind.REVOKE]: BanIcon,
+  [MessageKind.SYSTEM]: InfoIcon,
+  [MessageKind.UNAVAILABLE]: BanIcon,
+};
+
+function parseChatId(raw: string | undefined): bigint | undefined {
+  return raw && /^\d+$/.test(raw) ? BigInt(raw) : undefined;
+}
+
+export function ChatViewer() {
+  const { id } = useParams();
+  const chatId = parseChatId(id);
+  if (chatId === undefined) {
+    return <p className="text-destructive">Invalid chat.</p>;
+  }
+  return <Viewer chatId={chatId} />;
+}
+
+function Viewer({ chatId }: { chatId: bigint }) {
+  const chat = useQuery(ChatService.method.getChat, { id: chatId });
+  const messages = useInfiniteQuery(
+    MessageService.method.listMessages,
+    // An empty cursor means "start from the newest message".
+    { chatId, limit: PAGE_SIZE, before: {} },
+    {
+      pageParamKey: "before",
+      getNextPageParam: (last) => last.olderCursor,
+    },
+  );
+  const list = useMemo(() => flattenPages(messages.data?.pages ?? []), [messages.data]);
+  const isGroup = chat.data?.chat?.kind !== undefined && chat.data.chat.kind !== ChatKind.DM;
+  const rows = useMemo(() => buildRows(list, isGroup), [list, isGroup]);
+
+  // Scroll: to the bottom at the first load, and keep the position when older
+  // messages are added on top.
+  const scroller = useRef<HTMLDivElement>(null);
+  const prevHeight = useRef<number | null>(null);
+  const firstLoad = useRef(true);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || rows.length === 0) return;
+    if (firstLoad.current) {
+      el.scrollTop = el.scrollHeight;
+      firstLoad.current = false;
+    } else if (prevHeight.current !== null) {
+      el.scrollTop += el.scrollHeight - prevHeight.current;
+    }
+    prevHeight.current = null;
+  }, [rows]);
+
+  const loadOlder = () => {
+    prevHeight.current = scroller.current?.scrollHeight ?? null;
+    void messages.fetchNextPage();
+  };
+
+  const title = chat.data?.chat ? chatTitle(chat.data.chat) : "Chat";
+  const backTo = chat.data?.chat ? `/accounts/${chat.data.chat.accountId}/chats` : "/accounts";
+
+  return (
+    <div className="flex h-[calc(100svh-7rem)] flex-col gap-3" data-testid="chat-viewer">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" asChild aria-label="Back to chats">
+          <Link to={backTo}>
+            <ArrowLeftIcon />
+          </Link>
+        </Button>
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold">{title}</h1>
+          {chat.data && (
+            <p className="text-xs text-muted-foreground">
+              {chat.data.storedMessageCount.toLocaleString()} messages stored
+            </p>
+          )}
+        </div>
+      </div>
+      {chat.error && <p className="text-destructive">Cannot load the chat: {chat.error.message}</p>}
+
+      <div
+        ref={scroller}
+        className="flex-1 space-y-1 overflow-y-auto rounded-lg border bg-muted/30 p-3"
+        data-testid="message-list"
+      >
+        {messages.isPending && (
+          <div className="space-y-2">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className={cn("h-10 w-2/3", i % 2 === 1 && "ml-auto")} />
+            ))}
+          </div>
+        )}
+        {messages.error && (
+          <p className="text-destructive">Cannot load messages: {messages.error.message}</p>
+        )}
+        {messages.hasNextPage && (
+          <div className="flex justify-center pb-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={messages.isFetchingNextPage}
+              onClick={loadOlder}
+            >
+              {messages.isFetchingNextPage ? "Loading..." : "Load older"}
+            </Button>
+          </div>
+        )}
+        {messages.data && !messages.hasNextPage && rows.length > 0 && (
+          <p className="pb-2 text-center text-xs text-muted-foreground">Start of the chat</p>
+        )}
+        {messages.data && rows.length === 0 && (
+          <p className="text-sm text-muted-foreground" data-testid="no-messages">
+            No messages stored for this chat yet.
+          </p>
+        )}
+        {rows.map((row) => (
+          <MessageRow key={row.message.waId} row={row} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MessageRow({ row }: { row: Row }) {
+  const { message: m } = row;
+  return (
+    <>
+      {row.dayStart && (
+        <div className="flex justify-center py-2">
+          <Badge variant="secondary">{format(row.dayStart, "PPP")}</Badge>
+        </div>
+      )}
+      <div className={cn("flex", m.fromMe ? "justify-end" : "justify-start")}>
+        <div
+          data-testid="bubble"
+          data-from-me={m.fromMe}
+          className={cn(
+            "max-w-[80%] rounded-2xl px-3 py-1.5 text-sm shadow-sm",
+            m.fromMe ? "rounded-br-sm bg-primary/20" : "rounded-bl-sm bg-card",
+          )}
+        >
+          {row.showSender && (
+            <div className={cn("text-xs font-medium", senderColor(m.senderJid))}>
+              {senderLabel(m)}
+            </div>
+          )}
+          <MessageBody m={m} />
+          <div className="mt-0.5 text-right text-[10px] text-muted-foreground">
+            {m.ts ? format(timestampDate(m.ts), "HH:mm") : ""}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function MessageBody({ m }: { m: Message }) {
+  const Icon = KIND_ICONS[m.kind];
+  if (m.media) {
+    return <MediaPlaceholder m={m} Icon={Icon ?? FileTextIcon} />;
+  }
+  if (m.kind === MessageKind.TEXT) {
+    return <p className="break-words whitespace-pre-wrap">{m.text}</p>;
+  }
+  // Other kinds: an icon and the label. The text (for example an emoji of a
+  // reaction or a caption) goes below.
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 text-muted-foreground italic">
+        {Icon && <Icon className="size-4" aria-hidden />}
+        <span>{kindLabel(m.kind)}</span>
+      </div>
+      {m.text && <p className="break-words whitespace-pre-wrap">{m.text}</p>}
+    </div>
+  );
+}
+
+function MediaPlaceholder({ m, Icon }: { m: Message; Icon: LucideIcon }) {
+  const media = m.media!;
+  const state = mediaStateStyle(media.state);
+  return (
+    <div className="space-y-1">
+      <div
+        className="flex min-w-48 items-center gap-3 rounded-lg border border-dashed bg-muted/50 p-3"
+        data-testid="media-placeholder"
+      >
+        <Icon className="size-6 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">{kindLabel(m.kind)}</div>
+          <div className="truncate text-xs text-muted-foreground">
+            {[media.mimetype, media.fileLength > 0n ? formatBytes(media.fileLength) : ""]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+        </div>
+        <Badge variant="outline" className={state.className} data-testid="media-state">
+          {state.label}
+        </Badge>
+      </div>
+      {m.text && <p className="break-words whitespace-pre-wrap">{m.text}</p>}
+    </div>
+  );
+}

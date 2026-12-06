@@ -4,6 +4,7 @@ import { loginPath, safeNext } from "@/lib/auth";
 import { queryClient, setUnauthenticatedHandler } from "@/lib/rpc";
 import { fetchMe } from "@/lib/session";
 import { Accounts } from "@/routes/accounts";
+import { ChatViewer } from "@/routes/chat-viewer";
 import { Chats } from "@/routes/chats";
 import { LinkAccount } from "@/routes/link-account";
 import { Login } from "@/routes/login";
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
       { path: "accounts", element: <Accounts /> },
       { path: "accounts/new", element: <LinkAccount /> },
       { path: "accounts/:id/chats", element: <Chats /> },
+      { path: "chats/:id", element: <ChatViewer /> },
       { path: "jobs", element: <Placeholder title="Jobs" phase="P5" /> },
       { path: "exports", element: <Placeholder title="Exports" phase="P6" /> },
       { path: "settings", element: <Settings /> },

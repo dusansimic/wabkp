@@ -38,7 +38,9 @@ type Deps struct {
 	Queries *sqlcgen.Queries
 	// Names queues the reload of chat names. Required.
 	Names api.NameRefresher
-	Log   *slog.Logger
+	// Messages reads the messages of a chat. Required.
+	Messages api.ChatReader
+	Log      *slog.Logger
 }
 
 // New returns the root HTTP handler.
@@ -46,7 +48,8 @@ func New(deps Deps) http.Handler {
 	mux := http.NewServeMux()
 
 	rpc := connect.NewServer(deps.Auth.Interceptor())
-	wabkpv1connect.RegisterSystemServiceHandler(rpc, api.SystemService{})
+	wabkpv1connect.RegisterSystemServiceHandler(rpc, api.SystemService{Queries: deps.Queries})
+	wabkpv1connect.RegisterMessageServiceHandler(rpc, api.MessageService{Queries: deps.Queries, Reader: deps.Messages})
 	wabkpv1connect.RegisterAuthServiceHandler(rpc, api.AuthService{Auth: deps.Auth})
 	wabkpv1connect.RegisterAccountServiceHandler(rpc, api.AccountService{Manager: deps.WA, Accounts: deps.Accounts, Log: deps.Log})
 	wabkpv1connect.RegisterChatServiceHandler(rpc, api.ChatService{Queries: deps.Queries, Accounts: deps.Accounts, Names: deps.Names})

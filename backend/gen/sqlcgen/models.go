@@ -88,6 +88,19 @@ type AppParticipant struct {
 	UpdatedAt   pgtype.Timestamptz
 }
 
+type AppSegment struct {
+	ID          int64
+	ChatID      int64
+	TsFrom      pgtype.Timestamptz
+	TsTo        pgtype.Timestamptz
+	MsgCount    int32
+	RawBytes    int64
+	StoredBytes int64
+	DictID      int64
+	S3Key       string
+	CreatedAt   pgtype.Timestamptz
+}
+
 type AppSession struct {
 	ID         []byte
 	UserID     int64
@@ -131,4 +144,14 @@ type AppWaAccount struct {
 	BannedUntil     pgtype.Timestamptz
 	CreatedAt       pgtype.Timestamptz
 	LastConnectedAt pgtype.Timestamptz
+}
+
+type AppZstdDict struct {
+	ID           int64
+	AccountID    int64
+	Size         int32
+	SampleCount  int32
+	MessageCount int64
+	Data         []byte
+	CreatedAt    pgtype.Timestamptz
 }

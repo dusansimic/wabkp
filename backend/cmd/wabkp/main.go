@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dusansimic/wabkp/backend/gen/sqlcgen"
+	"github.com/dusansimic/wabkp/backend/internal/archive"
 	"github.com/dusansimic/wabkp/backend/internal/auth"
 	"github.com/dusansimic/wabkp/backend/internal/config"
 	"github.com/dusansimic/wabkp/backend/internal/db"
@@ -184,8 +185,17 @@ func serve() error {
 	defer ingestSvc.Close()
 	ingestSvc.Subscribe(waManager.Router())
 	ingestSvc.RegisterTasks(jobQueue)
+	archiveSvc, err := archive.New(archive.Options{Pool: pool, Objects: store, Queue: jobQueue, Log: log})
+	if err != nil {
+		return err
+	}
+	archiveSvc.RegisterTasks(jobQueue)
+	// The archive hook runs first: it finds the segments through the chats
+	// that the ingest hook deletes.
+	waManager.OnDelete(archiveSvc.OnAccountDelete)
 	waManager.OnDelete(ingestSvc.OnAccountDelete)
 	jobQueue.Start(ctx)
+	go archiveSvc.RunSchedule(ctx)
 
 	if err := waManager.Start(ctx); err != nil {
 		return fmt.Errorf("start whatsapp manager: %w", err)
@@ -196,7 +206,7 @@ func serve() error {
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Deps{
 			DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts,
-			Queries: sqlcgen.New(pool), Names: ingestSvc, Log: log,
+			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Log: log,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

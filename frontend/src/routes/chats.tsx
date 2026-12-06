@@ -3,7 +3,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { useInfiniteQuery, useMutation } from "@connectrpc/connect-query";
 import { ArchiveIcon, PinIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { AccountStatusBadge } from "@/components/account-card";
 import { Badge } from "@/components/ui/badge";
@@ -265,7 +265,13 @@ function ChatRow({
             {initials(title)}
           </div>
           <div className="min-w-0">
-            <div className="truncate font-medium">{title}</div>
+            <Link
+              to={`/chats/${chat.id}`}
+              className="block truncate font-medium hover:underline"
+              data-testid="chat-link"
+            >
+              {title}
+            </Link>
             {chat.name && chat.kind === ChatKind.DM && (
               <div className="truncate text-xs text-muted-foreground">{formatJid(chat.jid)}</div>
             )}

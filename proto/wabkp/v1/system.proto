@@ -6,6 +6,8 @@ package wabkp.v1;
 service SystemService {
   // GetVersion returns the server build version.
   rpc GetVersion(GetVersionRequest) returns (GetVersionResponse);
+  // GetStorageStats returns the size of the stored messages, media and inbox.
+  rpc GetStorageStats(GetStorageStatsRequest) returns (GetStorageStatsResponse);
 }
 
 message GetVersionRequest {}
@@ -17,4 +19,43 @@ message GetVersionResponse {
   string commit = 2;
   // Go runtime version.
   string go_version = 3;
+}
+
+message GetStorageStatsRequest {
+  // Only this account. 0 means all accounts.
+  int64 account_id = 1;
+}
+
+// MediaKindStats is the stored media of one kind (for example "image").
+message MediaKindStats {
+  string kind = 1;
+  // Number of media files in state "stored".
+  int64 stored_count = 2;
+  // Size of these files in bytes.
+  int64 stored_bytes = 3;
+}
+
+message GetStorageStatsResponse {
+  // Messages not sealed yet (rows in the database).
+  int64 staged_messages = 1;
+  int64 staged_bytes = 2;
+  // Sealed messages (compressed segments in S3).
+  int64 sealed_messages = 3;
+  int64 segment_count = 4;
+  // Size of the segments before compression.
+  int64 segment_raw_bytes = 5;
+  // Size of the segments in S3.
+  int64 segment_stored_bytes = 6;
+  // Staged bytes + segment raw bytes.
+  int64 message_raw_bytes = 7;
+  // Staged bytes + segment stored bytes.
+  int64 message_stored_bytes = 8;
+  // message_raw_bytes / message_stored_bytes. 0 if there are no messages.
+  double compression_ratio = 9;
+  repeated MediaKindStats media = 10;
+  // Number of media files for each state (for example "stored", "pending").
+  map<string, int64> media_state_counts = 11;
+  int64 inbox_blob_count = 12;
+  int64 inbox_raw_bytes = 13;
+  int64 inbox_stored_bytes = 14;
 }

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file wabkp/v1/system.proto.
  */
 export const file_wabkp_v1_system: GenFile = /*@__PURE__*/
-  fileDesc("ChV3YWJrcC92MS9zeXN0ZW0ucHJvdG8SCHdhYmtwLnYxIhMKEUdldFZlcnNpb25SZXF1ZXN0IkkKEkdldFZlcnNpb25SZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJEg4KBmNvbW1pdBgCIAEoCRISCgpnb192ZXJzaW9uGAMgASgJMlgKDVN5c3RlbVNlcnZpY2USRwoKR2V0VmVyc2lvbhIbLndhYmtwLnYxLkdldFZlcnNpb25SZXF1ZXN0Ghwud2Fia3AudjEuR2V0VmVyc2lvblJlc3BvbnNlQpYBCgxjb20ud2Fia3AudjFCC1N5c3RlbVByb3RvUAFaOGdpdGh1Yi5jb20vZHVzYW5zaW1pYy93YWJrcC9iYWNrZW5kL2dlbi93YWJrcC92MTt3YWJrcHYxogIDV1hYqgIIV2Fia3AuVjHKAghXYWJrcFxWMeICFFdhYmtwXFYxXEdQQk1ldGFkYXRh6gIJV2Fia3A6OlYxYgZwcm90bzM");
+  fileDesc("ChV3YWJrcC92MS9zeXN0ZW0ucHJvdG8SCHdhYmtwLnYxIhMKEUdldFZlcnNpb25SZXF1ZXN0IkkKEkdldFZlcnNpb25SZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJEg4KBmNvbW1pdBgCIAEoCRISCgpnb192ZXJzaW9uGAMgASgJIiwKFkdldFN0b3JhZ2VTdGF0c1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoAyJKCg5NZWRpYUtpbmRTdGF0cxIMCgRraW5kGAEgASgJEhQKDHN0b3JlZF9jb3VudBgCIAEoAxIUCgxzdG9yZWRfYnl0ZXMYAyABKAMiiwQKF0dldFN0b3JhZ2VTdGF0c1Jlc3BvbnNlEhcKD3N0YWdlZF9tZXNzYWdlcxgBIAEoAxIUCgxzdGFnZWRfYnl0ZXMYAiABKAMSFwoPc2VhbGVkX21lc3NhZ2VzGAMgASgDEhUKDXNlZ21lbnRfY291bnQYBCABKAMSGQoRc2VnbWVudF9yYXdfYnl0ZXMYBSABKAMSHAoUc2VnbWVudF9zdG9yZWRfYnl0ZXMYBiABKAMSGQoRbWVzc2FnZV9yYXdfYnl0ZXMYByABKAMSHAoUbWVzc2FnZV9zdG9yZWRfYnl0ZXMYCCABKAMSGQoRY29tcHJlc3Npb25fcmF0aW8YCSABKAESJwoFbWVkaWEYCiADKAsyGC53YWJrcC52MS5NZWRpYUtpbmRTdGF0cxJTChJtZWRpYV9zdGF0ZV9jb3VudHMYCyADKAsyNy53YWJrcC52MS5HZXRTdG9yYWdlU3RhdHNSZXNwb25zZS5NZWRpYVN0YXRlQ291bnRzRW50cnkSGAoQaW5ib3hfYmxvYl9jb3VudBgMIAEoAxIXCg9pbmJveF9yYXdfYnl0ZXMYDSABKAMSGgoSaW5ib3hfc3RvcmVkX2J5dGVzGA4gASgDGjcKFU1lZGlhU3RhdGVDb3VudHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAM6AjgBMrABCg1TeXN0ZW1TZXJ2aWNlEkcKCkdldFZlcnNpb24SGy53YWJrcC52MS5HZXRWZXJzaW9uUmVxdWVzdBocLndhYmtwLnYxLkdldFZlcnNpb25SZXNwb25zZRJWCg9HZXRTdG9yYWdlU3RhdHMSIC53YWJrcC52MS5HZXRTdG9yYWdlU3RhdHNSZXF1ZXN0GiEud2Fia3AudjEuR2V0U3RvcmFnZVN0YXRzUmVzcG9uc2VClgEKDGNvbS53YWJrcC52MUILU3lzdGVtUHJvdG9QAVo4Z2l0aHViLmNvbS9kdXNhbnNpbWljL3dhYmtwL2JhY2tlbmQvZ2VuL3dhYmtwL3YxO3dhYmtwdjGiAgNXWFiqAghXYWJrcC5WMcoCCFdhYmtwXFYx4gIUV2Fia3BcVjFcR1BCTWV0YWRhdGHqAglXYWJrcDo6VjFiBnByb3RvMw");
 
 /**
  * @generated from message wabkp.v1.GetVersionRequest
@@ -59,6 +59,156 @@ export const GetVersionResponseSchema: GenMessage<GetVersionResponse> = /*@__PUR
   messageDesc(file_wabkp_v1_system, 1);
 
 /**
+ * @generated from message wabkp.v1.GetStorageStatsRequest
+ */
+export type GetStorageStatsRequest = Message<"wabkp.v1.GetStorageStatsRequest"> & {
+  /**
+   * Only this account. 0 means all accounts.
+   *
+   * @generated from field: int64 account_id = 1;
+   */
+  accountId: bigint;
+};
+
+/**
+ * Describes the message wabkp.v1.GetStorageStatsRequest.
+ * Use `create(GetStorageStatsRequestSchema)` to create a new message.
+ */
+export const GetStorageStatsRequestSchema: GenMessage<GetStorageStatsRequest> = /*@__PURE__*/
+  messageDesc(file_wabkp_v1_system, 2);
+
+/**
+ * MediaKindStats is the stored media of one kind (for example "image").
+ *
+ * @generated from message wabkp.v1.MediaKindStats
+ */
+export type MediaKindStats = Message<"wabkp.v1.MediaKindStats"> & {
+  /**
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * Number of media files in state "stored".
+   *
+   * @generated from field: int64 stored_count = 2;
+   */
+  storedCount: bigint;
+
+  /**
+   * Size of these files in bytes.
+   *
+   * @generated from field: int64 stored_bytes = 3;
+   */
+  storedBytes: bigint;
+};
+
+/**
+ * Describes the message wabkp.v1.MediaKindStats.
+ * Use `create(MediaKindStatsSchema)` to create a new message.
+ */
+export const MediaKindStatsSchema: GenMessage<MediaKindStats> = /*@__PURE__*/
+  messageDesc(file_wabkp_v1_system, 3);
+
+/**
+ * @generated from message wabkp.v1.GetStorageStatsResponse
+ */
+export type GetStorageStatsResponse = Message<"wabkp.v1.GetStorageStatsResponse"> & {
+  /**
+   * Messages not sealed yet (rows in the database).
+   *
+   * @generated from field: int64 staged_messages = 1;
+   */
+  stagedMessages: bigint;
+
+  /**
+   * @generated from field: int64 staged_bytes = 2;
+   */
+  stagedBytes: bigint;
+
+  /**
+   * Sealed messages (compressed segments in S3).
+   *
+   * @generated from field: int64 sealed_messages = 3;
+   */
+  sealedMessages: bigint;
+
+  /**
+   * @generated from field: int64 segment_count = 4;
+   */
+  segmentCount: bigint;
+
+  /**
+   * Size of the segments before compression.
+   *
+   * @generated from field: int64 segment_raw_bytes = 5;
+   */
+  segmentRawBytes: bigint;
+
+  /**
+   * Size of the segments in S3.
+   *
+   * @generated from field: int64 segment_stored_bytes = 6;
+   */
+  segmentStoredBytes: bigint;
+
+  /**
+   * Staged bytes + segment raw bytes.
+   *
+   * @generated from field: int64 message_raw_bytes = 7;
+   */
+  messageRawBytes: bigint;
+
+  /**
+   * Staged bytes + segment stored bytes.
+   *
+   * @generated from field: int64 message_stored_bytes = 8;
+   */
+  messageStoredBytes: bigint;
+
+  /**
+   * message_raw_bytes / message_stored_bytes. 0 if there are no messages.
+   *
+   * @generated from field: double compression_ratio = 9;
+   */
+  compressionRatio: number;
+
+  /**
+   * @generated from field: repeated wabkp.v1.MediaKindStats media = 10;
+   */
+  media: MediaKindStats[];
+
+  /**
+   * Number of media files for each state (for example "stored", "pending").
+   *
+   * @generated from field: map<string, int64> media_state_counts = 11;
+   */
+  mediaStateCounts: { [key: string]: bigint };
+
+  /**
+   * @generated from field: int64 inbox_blob_count = 12;
+   */
+  inboxBlobCount: bigint;
+
+  /**
+   * @generated from field: int64 inbox_raw_bytes = 13;
+   */
+  inboxRawBytes: bigint;
+
+  /**
+   * @generated from field: int64 inbox_stored_bytes = 14;
+   */
+  inboxStoredBytes: bigint;
+};
+
+/**
+ * Describes the message wabkp.v1.GetStorageStatsResponse.
+ * Use `create(GetStorageStatsResponseSchema)` to create a new message.
+ */
+export const GetStorageStatsResponseSchema: GenMessage<GetStorageStatsResponse> = /*@__PURE__*/
+  messageDesc(file_wabkp_v1_system, 4);
+
+/**
  * SystemService gives general information about the running server.
  *
  * @generated from service wabkp.v1.SystemService
@@ -73,6 +223,16 @@ export const SystemService: GenService<{
     methodKind: "unary";
     input: typeof GetVersionRequestSchema;
     output: typeof GetVersionResponseSchema;
+  },
+  /**
+   * GetStorageStats returns the size of the stored messages, media and inbox.
+   *
+   * @generated from rpc wabkp.v1.SystemService.GetStorageStats
+   */
+  getStorageStats: {
+    methodKind: "unary";
+    input: typeof GetStorageStatsRequestSchema;
+    output: typeof GetStorageStatsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_wabkp_v1_system, 0);

@@ -1,6 +1,7 @@
 import { useQuery } from "@connectrpc/connect-query";
 import { Link } from "react-router";
 import { AccountCard } from "@/components/account-card";
+import { StorageCard } from "@/components/storage-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +45,7 @@ export function Overview() {
           </div>
         )}
       </section>
+      <StorageCard />
       <Card className="max-w-md">
         <CardHeader>
           <CardTitle>Server</CardTitle>

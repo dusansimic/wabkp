@@ -22,3 +22,6 @@ mise.local.toml
 
 # Local daemon data (mise keeps it in its state dir by default)
 /.data/
+
+# agent worktrees
+.claude/worktrees/

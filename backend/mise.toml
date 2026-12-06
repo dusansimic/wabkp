@@ -15,6 +15,16 @@ run = "sqlc generate"
 description = "Run Go tests (needs the Postgres daemon for integration tests)"
 run = "go test ./..."
 
+[tasks."bench:archive"]
+description = "Archive benchmark: compression ratio (dict, thumbnails), seal throughput. Uses at most 10 cores."
+# Needs the Postgres and Garage daemons for the pipeline test.
+daemons = ["postgres", "garage"]
+env = { GOMAXPROCS = "10", WABKP_BENCH = "1" }
+run = [
+  "go test ./internal/archive -run '^$' -bench . -benchtime 1x -timeout 30m",
+  "go test ./internal/archive -run 'TestSealThroughput' -v -count=1 -timeout 30m",
+]
+
 [tasks.lint]
 description = "golangci-lint + go vet"
 run = ["golangci-lint run", "go vet ./..."]

@@ -120,6 +120,270 @@ func (x *GetVersionResponse) GetGoVersion() string {
 	return ""
 }
 
+type GetStorageStatsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only this account. 0 means all accounts.
+	AccountId     int64 `protobuf:"varint,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStorageStatsRequest) Reset() {
+	*x = GetStorageStatsRequest{}
+	mi := &file_wabkp_v1_system_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStorageStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStorageStatsRequest) ProtoMessage() {}
+
+func (x *GetStorageStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_wabkp_v1_system_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStorageStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetStorageStatsRequest) Descriptor() ([]byte, []int) {
+	return file_wabkp_v1_system_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetStorageStatsRequest) GetAccountId() int64 {
+	if x != nil {
+		return x.AccountId
+	}
+	return 0
+}
+
+// MediaKindStats is the stored media of one kind (for example "image").
+type MediaKindStats struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Number of media files in state "stored".
+	StoredCount int64 `protobuf:"varint,2,opt,name=stored_count,json=storedCount,proto3" json:"stored_count,omitempty"`
+	// Size of these files in bytes.
+	StoredBytes   int64 `protobuf:"varint,3,opt,name=stored_bytes,json=storedBytes,proto3" json:"stored_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaKindStats) Reset() {
+	*x = MediaKindStats{}
+	mi := &file_wabkp_v1_system_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaKindStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaKindStats) ProtoMessage() {}
+
+func (x *MediaKindStats) ProtoReflect() protoreflect.Message {
+	mi := &file_wabkp_v1_system_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaKindStats.ProtoReflect.Descriptor instead.
+func (*MediaKindStats) Descriptor() ([]byte, []int) {
+	return file_wabkp_v1_system_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MediaKindStats) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *MediaKindStats) GetStoredCount() int64 {
+	if x != nil {
+		return x.StoredCount
+	}
+	return 0
+}
+
+func (x *MediaKindStats) GetStoredBytes() int64 {
+	if x != nil {
+		return x.StoredBytes
+	}
+	return 0
+}
+
+type GetStorageStatsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Messages not sealed yet (rows in the database).
+	StagedMessages int64 `protobuf:"varint,1,opt,name=staged_messages,json=stagedMessages,proto3" json:"staged_messages,omitempty"`
+	StagedBytes    int64 `protobuf:"varint,2,opt,name=staged_bytes,json=stagedBytes,proto3" json:"staged_bytes,omitempty"`
+	// Sealed messages (compressed segments in S3).
+	SealedMessages int64 `protobuf:"varint,3,opt,name=sealed_messages,json=sealedMessages,proto3" json:"sealed_messages,omitempty"`
+	SegmentCount   int64 `protobuf:"varint,4,opt,name=segment_count,json=segmentCount,proto3" json:"segment_count,omitempty"`
+	// Size of the segments before compression.
+	SegmentRawBytes int64 `protobuf:"varint,5,opt,name=segment_raw_bytes,json=segmentRawBytes,proto3" json:"segment_raw_bytes,omitempty"`
+	// Size of the segments in S3.
+	SegmentStoredBytes int64 `protobuf:"varint,6,opt,name=segment_stored_bytes,json=segmentStoredBytes,proto3" json:"segment_stored_bytes,omitempty"`
+	// Staged bytes + segment raw bytes.
+	MessageRawBytes int64 `protobuf:"varint,7,opt,name=message_raw_bytes,json=messageRawBytes,proto3" json:"message_raw_bytes,omitempty"`
+	// Staged bytes + segment stored bytes.
+	MessageStoredBytes int64 `protobuf:"varint,8,opt,name=message_stored_bytes,json=messageStoredBytes,proto3" json:"message_stored_bytes,omitempty"`
+	// message_raw_bytes / message_stored_bytes. 0 if there are no messages.
+	CompressionRatio float64           `protobuf:"fixed64,9,opt,name=compression_ratio,json=compressionRatio,proto3" json:"compression_ratio,omitempty"`
+	Media            []*MediaKindStats `protobuf:"bytes,10,rep,name=media,proto3" json:"media,omitempty"`
+	// Number of media files for each state (for example "stored", "pending").
+	MediaStateCounts map[string]int64 `protobuf:"bytes,11,rep,name=media_state_counts,json=mediaStateCounts,proto3" json:"media_state_counts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	InboxBlobCount   int64            `protobuf:"varint,12,opt,name=inbox_blob_count,json=inboxBlobCount,proto3" json:"inbox_blob_count,omitempty"`
+	InboxRawBytes    int64            `protobuf:"varint,13,opt,name=inbox_raw_bytes,json=inboxRawBytes,proto3" json:"inbox_raw_bytes,omitempty"`
+	InboxStoredBytes int64            `protobuf:"varint,14,opt,name=inbox_stored_bytes,json=inboxStoredBytes,proto3" json:"inbox_stored_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetStorageStatsResponse) Reset() {
+	*x = GetStorageStatsResponse{}
+	mi := &file_wabkp_v1_system_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStorageStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStorageStatsResponse) ProtoMessage() {}
+
+func (x *GetStorageStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_wabkp_v1_system_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStorageStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetStorageStatsResponse) Descriptor() ([]byte, []int) {
+	return file_wabkp_v1_system_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetStorageStatsResponse) GetStagedMessages() int64 {
+	if x != nil {
+		return x.StagedMessages
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetStagedBytes() int64 {
+	if x != nil {
+		return x.StagedBytes
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetSealedMessages() int64 {
+	if x != nil {
+		return x.SealedMessages
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetSegmentCount() int64 {
+	if x != nil {
+		return x.SegmentCount
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetSegmentRawBytes() int64 {
+	if x != nil {
+		return x.SegmentRawBytes
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetSegmentStoredBytes() int64 {
+	if x != nil {
+		return x.SegmentStoredBytes
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetMessageRawBytes() int64 {
+	if x != nil {
+		return x.MessageRawBytes
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetMessageStoredBytes() int64 {
+	if x != nil {
+		return x.MessageStoredBytes
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetCompressionRatio() float64 {
+	if x != nil {
+		return x.CompressionRatio
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetMedia() []*MediaKindStats {
+	if x != nil {
+		return x.Media
+	}
+	return nil
+}
+
+func (x *GetStorageStatsResponse) GetMediaStateCounts() map[string]int64 {
+	if x != nil {
+		return x.MediaStateCounts
+	}
+	return nil
+}
+
+func (x *GetStorageStatsResponse) GetInboxBlobCount() int64 {
+	if x != nil {
+		return x.InboxBlobCount
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetInboxRawBytes() int64 {
+	if x != nil {
+		return x.InboxRawBytes
+	}
+	return 0
+}
+
+func (x *GetStorageStatsResponse) GetInboxStoredBytes() int64 {
+	if x != nil {
+		return x.InboxStoredBytes
+	}
+	return 0
+}
+
 var File_wabkp_v1_system_proto protoreflect.FileDescriptor
 
 const file_wabkp_v1_system_proto_rawDesc = "" +
@@ -130,10 +394,37 @@ const file_wabkp_v1_system_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x16\n" +
 	"\x06commit\x18\x02 \x01(\tR\x06commit\x12\x1d\n" +
 	"\n" +
-	"go_version\x18\x03 \x01(\tR\tgoVersion2X\n" +
+	"go_version\x18\x03 \x01(\tR\tgoVersion\"7\n" +
+	"\x16GetStorageStatsRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\x03R\taccountId\"j\n" +
+	"\x0eMediaKindStats\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
+	"\fstored_count\x18\x02 \x01(\x03R\vstoredCount\x12!\n" +
+	"\fstored_bytes\x18\x03 \x01(\x03R\vstoredBytes\"\xf8\x05\n" +
+	"\x17GetStorageStatsResponse\x12'\n" +
+	"\x0fstaged_messages\x18\x01 \x01(\x03R\x0estagedMessages\x12!\n" +
+	"\fstaged_bytes\x18\x02 \x01(\x03R\vstagedBytes\x12'\n" +
+	"\x0fsealed_messages\x18\x03 \x01(\x03R\x0esealedMessages\x12#\n" +
+	"\rsegment_count\x18\x04 \x01(\x03R\fsegmentCount\x12*\n" +
+	"\x11segment_raw_bytes\x18\x05 \x01(\x03R\x0fsegmentRawBytes\x120\n" +
+	"\x14segment_stored_bytes\x18\x06 \x01(\x03R\x12segmentStoredBytes\x12*\n" +
+	"\x11message_raw_bytes\x18\a \x01(\x03R\x0fmessageRawBytes\x120\n" +
+	"\x14message_stored_bytes\x18\b \x01(\x03R\x12messageStoredBytes\x12+\n" +
+	"\x11compression_ratio\x18\t \x01(\x01R\x10compressionRatio\x12.\n" +
+	"\x05media\x18\n" +
+	" \x03(\v2\x18.wabkp.v1.MediaKindStatsR\x05media\x12e\n" +
+	"\x12media_state_counts\x18\v \x03(\v27.wabkp.v1.GetStorageStatsResponse.MediaStateCountsEntryR\x10mediaStateCounts\x12(\n" +
+	"\x10inbox_blob_count\x18\f \x01(\x03R\x0einboxBlobCount\x12&\n" +
+	"\x0finbox_raw_bytes\x18\r \x01(\x03R\rinboxRawBytes\x12,\n" +
+	"\x12inbox_stored_bytes\x18\x0e \x01(\x03R\x10inboxStoredBytes\x1aC\n" +
+	"\x15MediaStateCountsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x012\xb0\x01\n" +
 	"\rSystemService\x12G\n" +
 	"\n" +
-	"GetVersion\x12\x1b.wabkp.v1.GetVersionRequest\x1a\x1c.wabkp.v1.GetVersionResponseB\x96\x01\n" +
+	"GetVersion\x12\x1b.wabkp.v1.GetVersionRequest\x1a\x1c.wabkp.v1.GetVersionResponse\x12V\n" +
+	"\x0fGetStorageStats\x12 .wabkp.v1.GetStorageStatsRequest\x1a!.wabkp.v1.GetStorageStatsResponseB\x96\x01\n" +
 	"\fcom.wabkp.v1B\vSystemProtoP\x01Z8github.com/dusansimic/wabkp/backend/gen/wabkp/v1;wabkpv1\xa2\x02\x03WXX\xaa\x02\bWabkp.V1\xca\x02\bWabkp\\V1\xe2\x02\x14Wabkp\\V1\\GPBMetadata\xea\x02\tWabkp::V1b\x06proto3"
 
 var (
@@ -148,19 +439,27 @@ func file_wabkp_v1_system_proto_rawDescGZIP() []byte {
 	return file_wabkp_v1_system_proto_rawDescData
 }
 
-var file_wabkp_v1_system_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_wabkp_v1_system_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_wabkp_v1_system_proto_goTypes = []any{
-	(*GetVersionRequest)(nil),  // 0: wabkp.v1.GetVersionRequest
-	(*GetVersionResponse)(nil), // 1: wabkp.v1.GetVersionResponse
+	(*GetVersionRequest)(nil),       // 0: wabkp.v1.GetVersionRequest
+	(*GetVersionResponse)(nil),      // 1: wabkp.v1.GetVersionResponse
+	(*GetStorageStatsRequest)(nil),  // 2: wabkp.v1.GetStorageStatsRequest
+	(*MediaKindStats)(nil),          // 3: wabkp.v1.MediaKindStats
+	(*GetStorageStatsResponse)(nil), // 4: wabkp.v1.GetStorageStatsResponse
+	nil,                             // 5: wabkp.v1.GetStorageStatsResponse.MediaStateCountsEntry
 }
 var file_wabkp_v1_system_proto_depIdxs = []int32{
-	0, // 0: wabkp.v1.SystemService.GetVersion:input_type -> wabkp.v1.GetVersionRequest
-	1, // 1: wabkp.v1.SystemService.GetVersion:output_type -> wabkp.v1.GetVersionResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	3, // 0: wabkp.v1.GetStorageStatsResponse.media:type_name -> wabkp.v1.MediaKindStats
+	5, // 1: wabkp.v1.GetStorageStatsResponse.media_state_counts:type_name -> wabkp.v1.GetStorageStatsResponse.MediaStateCountsEntry
+	0, // 2: wabkp.v1.SystemService.GetVersion:input_type -> wabkp.v1.GetVersionRequest
+	2, // 3: wabkp.v1.SystemService.GetStorageStats:input_type -> wabkp.v1.GetStorageStatsRequest
+	1, // 4: wabkp.v1.SystemService.GetVersion:output_type -> wabkp.v1.GetVersionResponse
+	4, // 5: wabkp.v1.SystemService.GetStorageStats:output_type -> wabkp.v1.GetStorageStatsResponse
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_wabkp_v1_system_proto_init() }
@@ -174,7 +473,7 @@ func file_wabkp_v1_system_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wabkp_v1_system_proto_rawDesc), len(file_wabkp_v1_system_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

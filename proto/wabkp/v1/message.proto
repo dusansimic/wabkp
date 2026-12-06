@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package wabkp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// MessageService reads the stored messages of a chat. It merges the staging
+// rows and the sealed segments into one ordered list.
+service MessageService {
+  // ListMessages returns one page of a chat, newest page first. Pages go back
+  // in time: pass the older_cursor of the response as before to get the next
+  // older page. Messages inside a page are in time order (oldest first).
+  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
+}
+
+// MessageKind is the type of a message. The numbers are the same as in the
+// internal archive format.
+enum MessageKind {
+  MESSAGE_KIND_UNSPECIFIED = 0;
+  MESSAGE_KIND_TEXT = 1;
+  MESSAGE_KIND_IMAGE = 2;
+  MESSAGE_KIND_VIDEO = 3;
+  // Video note (round video message).
+  MESSAGE_KIND_PTV = 4;
+  // Voice note.
+  MESSAGE_KIND_VOICE = 5;
+  MESSAGE_KIND_AUDIO = 6;
+  MESSAGE_KIND_DOCUMENT = 7;
+  MESSAGE_KIND_STICKER = 8;
+  MESSAGE_KIND_LOCATION = 9;
+  MESSAGE_KIND_CONTACT = 10;
+  MESSAGE_KIND_POLL = 11;
+  MESSAGE_KIND_REACTION = 12;
+  MESSAGE_KIND_EDIT = 13;
+  MESSAGE_KIND_REVOKE = 14;
+  MESSAGE_KIND_SYSTEM = 15;
+  MESSAGE_KIND_UNAVAILABLE = 16;
+}
+
+// MediaState is the download state of a media file.
+enum MediaState {
+  MEDIA_STATE_UNSPECIFIED = 0;
+  MEDIA_STATE_PENDING = 1;
+  MEDIA_STATE_DOWNLOADING = 2;
+  MEDIA_STATE_RETRY_REQUESTED = 3;
+  MEDIA_STATE_STORED = 4;
+  MEDIA_STATE_UNAVAILABLE = 5;
+  MEDIA_STATE_SKIPPED = 6;
+  MEDIA_STATE_FAILED = 7;
+}
+
+// MessageCursor is a position in the message order (ts, wa_id).
+message MessageCursor {
+  google.protobuf.Timestamp ts = 1;
+  string wa_id = 2;
+}
+
+message MessageMedia {
+  int64 id = 1;
+  MessageKind kind = 2;
+  string mimetype = 3;
+  MediaState state = 4;
+  int64 file_length = 5;
+}
+
+message Message {
+  string wa_id = 1;
+  google.protobuf.Timestamp ts = 2;
+  string sender_jid = 3;
+  // Name of the sender (address book name, else push name). Empty if unknown.
+  string sender_name = 4;
+  bool from_me = 5;
+  MessageKind kind = 6;
+  string text = 7;
+  // For reactions, edits and revokes: the changed message.
+  string target_wa_id = 8;
+  // Not set if the message has no media file.
+  MessageMedia media = 9;
+}
+
+message ListMessagesRequest {
+  int64 chat_id = 1;
+  // Only messages older than this position. Not set: start from the newest.
+  MessageCursor before = 2;
+  // Default 50, maximum 200.
+  int32 limit = 3;
+}
+
+message ListMessagesResponse {
+  // Oldest first.
+  repeated Message messages = 1;
+  // Set if older messages exist. Pass it as before for the next page.
+  MessageCursor older_cursor = 2;
+}

@@ -26,6 +26,9 @@ const (
 const (
 	// SystemServiceGetVersionProcedure is the procedure name of the SystemService's GetVersion RPC.
 	SystemServiceGetVersionProcedure = "/wabkp.v1.SystemService/GetVersion"
+	// SystemServiceGetStorageStatsProcedure is the procedure name of the SystemService's
+	// GetStorageStats RPC.
+	SystemServiceGetStorageStatsProcedure = "/wabkp.v1.SystemService/GetStorageStats"
 )
 
 var (
@@ -36,12 +39,21 @@ var (
 			Procedure:  SystemServiceGetVersionProcedure,
 		}
 	})
+	systemServiceGetStorageStatsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_wabkp_v1_system_proto.Services().ByName("SystemService").Methods().ByName("GetStorageStats"),
+			Procedure:  SystemServiceGetStorageStatsProcedure,
+		}
+	})
 )
 
 // SystemServiceClient is a client for the wabkp.v1.SystemService service.
 type SystemServiceClient interface {
 	// GetVersion returns the server build version.
 	GetVersion(context.Context, *v1.GetVersionRequest) (*v1.GetVersionResponse, error)
+	// GetStorageStats returns the size of the stored messages, media and inbox.
+	GetStorageStats(context.Context, *v1.GetStorageStatsRequest) (*v1.GetStorageStatsResponse, error)
 }
 
 // NewSystemServiceClient constructs a client for the wabkp.v1.SystemService service. Multiple
@@ -54,6 +66,8 @@ func NewSystemServiceClient(client *connect.Client) SystemServiceClient {
 type SystemServiceHandler interface {
 	// GetVersion returns the server build version.
 	GetVersion(context.Context, *v1.GetVersionRequest) (*v1.GetVersionResponse, error)
+	// GetStorageStats returns the size of the stored messages, media and inbox.
+	GetStorageStats(context.Context, *v1.GetStorageStatsRequest) (*v1.GetStorageStatsResponse, error)
 }
 
 // RegisterSystemServiceHandler registers svc as the wabkp.v1.SystemService implementation on
@@ -62,6 +76,7 @@ func RegisterSystemServiceHandler(server *connect.Server, svc SystemServiceHandl
 	adapter := systemServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: systemServiceGetVersionSpec(), Handler: adapter.getVersion},
+		connect.Method{Spec: systemServiceGetStorageStatsSpec(), Handler: adapter.getStorageStats},
 	)
 }
 
@@ -70,6 +85,10 @@ type UnimplementedSystemServiceHandler struct{}
 
 func (UnimplementedSystemServiceHandler) GetVersion(context.Context, *v1.GetVersionRequest) (*v1.GetVersionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "wabkp.v1.SystemService.GetVersion is not implemented")
+}
+
+func (UnimplementedSystemServiceHandler) GetStorageStats(context.Context, *v1.GetStorageStatsRequest) (*v1.GetStorageStatsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "wabkp.v1.SystemService.GetStorageStats is not implemented")
 }
 
 type systemServiceClient struct {
@@ -84,6 +103,14 @@ func (c *systemServiceClient) GetVersion(ctx context.Context, req *v1.GetVersion
 	return &res, nil
 }
 
+func (c *systemServiceClient) GetStorageStats(ctx context.Context, req *v1.GetStorageStatsRequest) (*v1.GetStorageStatsResponse, error) {
+	var res v1.GetStorageStatsResponse
+	if err := c.client.CallUnary(ctx, systemServiceGetStorageStatsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type systemServiceHandler struct{ svc SystemServiceHandler }
 
 func (h systemServiceHandler) getVersion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -92,6 +119,18 @@ func (h systemServiceHandler) getVersion(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.GetVersion(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h systemServiceHandler) getStorageStats(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetStorageStatsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetStorageStats(ctx, &req)
 	if err != nil {
 		return err
 	}

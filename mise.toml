@@ -119,6 +119,10 @@ description = "Run all tests. Integration tests use the Postgres and Garage daem
 daemons = ["postgres", "garage"]
 depends = ["//backend:test", "//frontend:test"]
 
+[tasks."bench:archive"]
+description = "Archive benchmark (compression ratio, seal throughput). Uses at most 10 cores."
+depends = ["//backend:bench:archive"]
+
 [tasks.build]
 description = "Build the frontend, embed it, and build bin/wabkp"
 run = [
