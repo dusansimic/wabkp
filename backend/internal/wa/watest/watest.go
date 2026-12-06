@@ -103,17 +103,35 @@ type FakeClient struct {
 	LogoutErr  error
 	// PairPhoneFn is called by PairPhone. Default returns "ABCD-EFGH".
 	PairPhoneFn func(phone string) (string, error)
+
+	// LIDs and Contacts are the in-memory stores of the device.
+	LIDs     *MemLIDs
+	Contacts *MemContacts
+	// Groups is the answer of GetJoinedGroups. GroupsErr makes it fail.
+	Groups    []*types.GroupInfo
+	GroupsErr error
+	// GroupInfos is the answer of GetGroupInfo.
+	GroupInfos map[types.JID]*types.GroupInfo
 }
 
 var _ wa.Client = (*FakeClient)(nil)
 
 // NewFakeClient returns a fake client for the device.
 func NewFakeClient(dev *store.Device) *FakeClient {
-	return &FakeClient{
+	f := &FakeClient{
 		Dev:      dev,
 		QR:       make(chan whatsmeow.QRChannelItem, 8),
 		handlers: make(map[uint32]func(any) bool),
+		LIDs:     NewMemLIDs(),
+		Contacts: NewMemContacts(),
 	}
+	if dev.LIDs == nil {
+		dev.LIDs = f.LIDs
+	}
+	if dev.Contacts == nil {
+		dev.Contacts = f.Contacts
+	}
+	return f
 }
 
 func (f *FakeClient) record(call string) {
@@ -265,19 +283,32 @@ func (f *FakeClient) SendPeerMessage(context.Context, *waE2E.Message) (whatsmeow
 }
 
 func (f *FakeClient) GetJoinedGroups(context.Context) ([]*types.GroupInfo, error) {
-	return nil, errNotImplemented
+	f.record("GetJoinedGroups")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.GroupsErr != nil {
+		return nil, f.GroupsErr
+	}
+	return append([]*types.GroupInfo(nil), f.Groups...), nil
 }
 
-func (f *FakeClient) GetGroupInfo(context.Context, types.JID) (*types.GroupInfo, error) {
-	return nil, errNotImplemented
+func (f *FakeClient) GetGroupInfo(_ context.Context, jid types.JID) (*types.GroupInfo, error) {
+	f.record("GetGroupInfo")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if info, ok := f.GroupInfos[jid]; ok {
+		return info, nil
+	}
+	return nil, errors.New("watest: group not found")
 }
 
 func (f *FakeClient) GetProfilePictureInfo(context.Context, types.JID, *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error) {
 	return nil, errNotImplemented
 }
 
-func (f *FakeClient) ParseWebMessage(types.JID, *waWeb.WebMessageInfo) (*events.Message, error) {
-	return nil, errNotImplemented
+// ParseWebMessage runs the real whatsmeow parser with the JID of the device.
+func (f *FakeClient) ParseWebMessage(chat types.JID, msg *waWeb.WebMessageInfo) (*events.Message, error) {
+	return wa.NewOfflineParser(f.Dev.GetJID(), f.Dev.GetLID()).ParseWebMessage(chat, msg)
 }
 
 func (f *FakeClient) Store() *store.Device { return f.Dev }

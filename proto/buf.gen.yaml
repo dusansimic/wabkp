@@ -1,4 +1,6 @@
 version: v2
+# Go code for all packages. The TypeScript code is made by buf.gen.ts.yaml,
+# because the internal archive package is Go only. "mise run gen" runs both.
 managed:
   enabled: true
   override:
@@ -12,7 +14,3 @@ plugins:
   - local: protoc-gen-connect-go
     out: ../backend/gen
     opt: paths=source_relative
-  # protoc-gen-es comes from frontend node_modules.
-  - local: ../frontend/node_modules/.bin/protoc-gen-es
-    out: ../frontend/src/gen
-    opt: target=ts

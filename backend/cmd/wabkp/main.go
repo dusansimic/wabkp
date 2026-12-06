@@ -12,9 +12,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dusansimic/wabkp/backend/gen/sqlcgen"
 	"github.com/dusansimic/wabkp/backend/internal/auth"
 	"github.com/dusansimic/wabkp/backend/internal/config"
 	"github.com/dusansimic/wabkp/backend/internal/db"
+	"github.com/dusansimic/wabkp/backend/internal/ingest"
+	"github.com/dusansimic/wabkp/backend/internal/queue"
 	"github.com/dusansimic/wabkp/backend/internal/server"
 	"github.com/dusansimic/wabkp/backend/internal/storage"
 	"github.com/dusansimic/wabkp/backend/internal/version"
@@ -161,10 +164,6 @@ func serve() error {
 		NewClient: wa.NewWhatsmeowClientFactory(log),
 		Guard:     lock,
 	})
-	if err := waManager.Start(ctx); err != nil {
-		return fmt.Errorf("start whatsapp manager: %w", err)
-	}
-	defer waManager.Close()
 
 	store := storage.New(cfg)
 	if err := store.Ping(ctx); err != nil {
@@ -172,9 +171,33 @@ func serve() error {
 		log.Warn("storage is not ready", "error", err)
 	}
 
+	// Job queue and ingest. The ingest subscribes to the event router before
+	// the manager connects the clients, so no event is missed. The workers
+	// start after the migrations.
+	jobQueue := queue.New(pool, queue.Options{Log: log})
+	ingestSvc, err := ingest.New(ingest.Options{
+		Pool: pool, Objects: store, Clients: waManager, Queue: jobQueue, Log: log,
+	})
+	if err != nil {
+		return err
+	}
+	defer ingestSvc.Close()
+	ingestSvc.Subscribe(waManager.Router())
+	ingestSvc.RegisterTasks(jobQueue)
+	waManager.OnDelete(ingestSvc.OnAccountDelete)
+	jobQueue.Start(ctx)
+
+	if err := waManager.Start(ctx); err != nil {
+		return fmt.Errorf("start whatsapp manager: %w", err)
+	}
+	defer waManager.Close()
+
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           server.New(server.Deps{DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts, Log: log}),
+		Addr: cfg.HTTPAddr,
+		Handler: server.New(server.Deps{
+			DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts,
+			Queries: sqlcgen.New(pool), Names: ingestSvc, Log: log,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -199,6 +222,8 @@ func serve() error {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
+	// The context is cancelled, so the queue workers stop. Wait for the running tasks.
+	jobQueue.Wait()
 	log.Info("stopped")
 	return nil
 }

@@ -72,7 +72,9 @@ ON CONFLICT (jid) DO UPDATE
         push_name = excluded.push_name,
         status = 'pairing',
         status_detail = '',
-        banned_until = NULL
+        banned_until = NULL,
+        -- A new pairing gets a new full history sync.
+        history_progress = 0
 RETURNING id, jid, lid, push_name, status, status_detail, history_progress, banned_until, created_at, last_connected_at
 `
 

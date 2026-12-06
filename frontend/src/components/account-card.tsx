@@ -35,8 +35,10 @@ import {
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { useInvalidateAccounts } from "@/hooks/use-accounts";
 import { type Account, AccountService, AccountStatus } from "@/gen/wabkp/v1/account_pb";
+import { isHistorySyncing } from "@/lib/chats";
 import { CLIENT_OUTDATED, canReconnect, canUnlink, formatJid, statusStyle } from "@/lib/account";
 
 export function AccountStatusBadge({ status }: { status: AccountStatus }) {
@@ -83,6 +85,15 @@ export function AccountCard({
             : "Never connected"}
         </div>
         {detail && <div className="text-muted-foreground">{detail}</div>}
+        {account.status !== AccountStatus.UNLINKED && isHistorySyncing(account.historyProgress) && (
+          <div className="space-y-1" data-testid="history-progress">
+            <div className="flex justify-between">
+              <span>Loading chat history</span>
+              <span className="text-muted-foreground">{account.historyProgress}%</span>
+            </div>
+            <Progress value={account.historyProgress} />
+          </div>
+        )}
         {account.statusDetail === CLIENT_OUTDATED && (
           <Alert variant="destructive">
             <TriangleAlertIcon />

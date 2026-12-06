@@ -93,6 +93,7 @@ description = "Generate code: buf (Go + TS) and sqlc"
 depends = ["//frontend:install"]
 run = [
   "cd proto && buf generate",
+  "cd proto && buf generate --template buf.gen.ts.yaml --exclude-path wabkp/archive",
   "cd backend && sqlc generate",
 ]
 

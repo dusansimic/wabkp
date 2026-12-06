@@ -8,6 +8,86 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AppChat struct {
+	ID               int64
+	AccountID        int64
+	Jid              string
+	AltJid           string
+	Kind             string
+	Name             string
+	NameRank         int16
+	Archived         bool
+	Pinned           bool
+	MutedUntil       pgtype.Timestamptz
+	LastMsgAt        pgtype.Timestamptz
+	EphemeralSeconds int32
+	HistoryEndType   pgtype.Int2
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+}
+
+type AppHistoryBlob struct {
+	ID            int64
+	AccountID     int64
+	SyncType      int32
+	ChunkOrder    int32
+	Progress      int32
+	S3Key         string
+	RawBytes      int64
+	StoredBytes   int64
+	ContentSha256 []byte
+	ReceivedAt    pgtype.Timestamptz
+}
+
+type AppHistoryBlobChat struct {
+	BlobID   int64
+	ChatJid  string
+	MsgCount int32
+	OldestTs pgtype.Timestamptz
+	NewestTs pgtype.Timestamptz
+}
+
+type AppMedium struct {
+	ID           int64
+	AccountID    int64
+	FileSha256   []byte
+	Kind         int16
+	Mimetype     string
+	FileLength   int64
+	S3Key        string
+	State        string
+	Attempts     int32
+	LastError    string
+	DirectPath   string
+	MediaKey     []byte
+	EncSha256    []byte
+	SourceChatID pgtype.Int8
+	SourceWaID   string
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type AppMessage struct {
+	ChatID     int64
+	WaID       string
+	Ts         pgtype.Timestamptz
+	SenderJid  string
+	FromMe     bool
+	Kind       int16
+	TargetWaID string
+	MediaID    pgtype.Int8
+	SegmentID  pgtype.Int8
+	Raw        []byte
+}
+
+type AppParticipant struct {
+	AccountID   int64
+	Jid         string
+	AltJid      string
+	DisplayName string
+	PushName    string
+	UpdatedAt   pgtype.Timestamptz
+}
+
 type AppSession struct {
 	ID         []byte
 	UserID     int64
@@ -16,6 +96,21 @@ type AppSession struct {
 	ExpiresAt  pgtype.Timestamptz
 	UserAgent  string
 	Ip         string
+}
+
+type AppTask struct {
+	ID          int64
+	Kind        string
+	Payload     []byte
+	State       string
+	RunAt       pgtype.Timestamptz
+	Attempts    int32
+	MaxAttempts int32
+	LockedUntil pgtype.Timestamptz
+	LastError   string
+	DedupKey    pgtype.Text
+	CreatedAt   pgtype.Timestamptz
+	FinishedAt  pgtype.Timestamptz
 }
 
 type AppUser struct {

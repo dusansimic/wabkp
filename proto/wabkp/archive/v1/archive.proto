@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package wabkp.archive.v1;
+
+// Kind is the type of an archived message. The numeric values are also stored
+// in the database column app.messages.kind. Never change or reuse a number.
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_TEXT = 1;
+  KIND_IMAGE = 2;
+  KIND_VIDEO = 3;
+  // Video note (round video message).
+  KIND_PTV = 4;
+  // Voice note (audio with the push-to-talk flag).
+  KIND_VOICE = 5;
+  KIND_AUDIO = 6;
+  KIND_DOCUMENT = 7;
+  KIND_STICKER = 8;
+  KIND_LOCATION = 9;
+  KIND_CONTACT = 10;
+  KIND_POLL = 11;
+  KIND_REACTION = 12;
+  KIND_EDIT = 13;
+  KIND_REVOKE = 14;
+  // Group events, protocol notices and other content without a specific kind.
+  KIND_SYSTEM = 15;
+  // The content could not be read (not decrypted, view-once, stub).
+  KIND_UNAVAILABLE = 16;
+}
+
+// ArchivedMessage is one normalized message. Raw protos are kept lossless in
+// web_message_info (history) or e2e_message (live).
+message ArchivedMessage {
+  string wa_id = 1;
+  int64 ts_ms = 2;
+  // Normalized sender (phone JID if known).
+  string sender_jid = 3;
+  bool from_me = 4;
+  Kind kind = 5;
+  // For REACTION, EDIT and REVOKE: the ID of the changed message.
+  string target_wa_id = 6;
+  // Body or caption, extracted.
+  string text = 7;
+  // Hex of the plaintext file hash. Links to the media row.
+  string media_sha256 = 8;
+  // Raw waWeb.WebMessageInfo (history).
+  bytes web_message_info = 20;
+  // Raw waE2E.Message (live).
+  bytes e2e_message = 21;
+}
+
+// Segment is the unit of compressed storage: messages of one chat.
+message Segment {
+  repeated ArchivedMessage messages = 1;
+}

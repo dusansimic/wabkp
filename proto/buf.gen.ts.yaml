@@ -1,0 +1,13 @@
+version: v2
+# TypeScript code for the public API. Run with:
+#   buf generate --template buf.gen.ts.yaml --exclude-path wabkp/archive
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/dusansimic/wabkp/backend/gen
+plugins:
+  # protoc-gen-es comes from frontend node_modules.
+  - local: ../frontend/node_modules/.bin/protoc-gen-es
+    out: ../frontend/src/gen
+    opt: target=ts

@@ -11,6 +11,7 @@ import (
 	connect "connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 
+	"github.com/dusansimic/wabkp/backend/gen/sqlcgen"
 	"github.com/dusansimic/wabkp/backend/gen/wabkp/v1/wabkpv1connect"
 	"github.com/dusansimic/wabkp/backend/internal/api"
 	"github.com/dusansimic/wabkp/backend/internal/auth"
@@ -33,7 +34,11 @@ type Deps struct {
 	WA *wa.Manager
 	// Accounts reads the accounts. Required.
 	Accounts wa.AccountStore
-	Log      *slog.Logger
+	// Queries reads the app tables (chats). Required.
+	Queries *sqlcgen.Queries
+	// Names queues the reload of chat names. Required.
+	Names api.NameRefresher
+	Log   *slog.Logger
 }
 
 // New returns the root HTTP handler.
@@ -44,6 +49,7 @@ func New(deps Deps) http.Handler {
 	wabkpv1connect.RegisterSystemServiceHandler(rpc, api.SystemService{})
 	wabkpv1connect.RegisterAuthServiceHandler(rpc, api.AuthService{Auth: deps.Auth})
 	wabkpv1connect.RegisterAccountServiceHandler(rpc, api.AccountService{Manager: deps.WA, Accounts: deps.Accounts, Log: deps.Log})
+	wabkpv1connect.RegisterChatServiceHandler(rpc, api.ChatService{Queries: deps.Queries, Accounts: deps.Accounts, Names: deps.Names})
 	connecthttp.Mount(mux, rpc)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
