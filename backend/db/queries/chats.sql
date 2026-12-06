@@ -72,6 +72,8 @@ WITH page AS (
            OR c.jid ILIKE sqlc.narg('pattern')::text ESCAPE '\'
            OR c.alt_jid ILIKE sqlc.narg('pattern')::text ESCAPE '\')
       AND (sqlc.narg('archived')::boolean IS NULL OR c.archived = sqlc.narg('archived')::boolean)
+      AND (sqlc.narg('has_job')::boolean IS NULL
+           OR EXISTS (SELECT 1 FROM app.backup_jobs bj WHERE bj.chat_id = c.id) = sqlc.narg('has_job')::boolean)
       AND (sqlc.narg('after_ts')::timestamptz IS NULL
            OR c.last_msg_at < sqlc.narg('after_ts')::timestamptz
            OR (c.last_msg_at = sqlc.narg('after_ts')::timestamptz AND c.id > sqlc.narg('after_id')::bigint))
@@ -79,12 +81,16 @@ WITH page AS (
     LIMIT @page_limit
 )
 SELECT p.*,
+       COALESCE(j.state, '')::text AS job_state,
+       COALESCE(j.paused, false)::boolean AS job_paused,
+       COALESCE(j.mode, '')::text AS job_mode,
        COALESCE((SELECT sum(h.msg_count)
                  FROM app.history_blob_chats h
                  JOIN app.history_blobs b ON b.id = h.blob_id
                  WHERE b.account_id = p.account_id
                    AND h.chat_jid IN (p.jid, p.alt_jid)), 0)::bigint AS inbox_msg_count
 FROM page p
+LEFT JOIN app.backup_jobs j ON j.chat_id = p.id
 ORDER BY p.last_msg_at DESC, p.id;
 
 -- name: CountInboxMessages :one

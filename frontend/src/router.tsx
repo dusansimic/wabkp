@@ -9,6 +9,7 @@ import { Chats } from "@/routes/chats";
 import { LinkAccount } from "@/routes/link-account";
 import { Login } from "@/routes/login";
 import { Overview } from "@/routes/overview";
+import { Jobs } from "@/routes/jobs";
 import { Placeholder } from "@/routes/placeholder";
 import { Settings } from "@/routes/settings";
 
@@ -42,7 +43,7 @@ export const router = createBrowserRouter([
       { path: "accounts/new", element: <LinkAccount /> },
       { path: "accounts/:id/chats", element: <Chats /> },
       { path: "chats/:id", element: <ChatViewer /> },
-      { path: "jobs", element: <Placeholder title="Jobs" phase="P5" /> },
+      { path: "jobs", element: <Jobs /> },
       { path: "exports", element: <Placeholder title="Exports" phase="P6" /> },
       { path: "settings", element: <Settings /> },
       { path: "*", element: <Placeholder title="Not found" /> },

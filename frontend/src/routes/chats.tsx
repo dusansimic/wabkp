@@ -3,9 +3,10 @@ import { ConnectError } from "@connectrpc/connect";
 import { useInfiniteQuery, useMutation } from "@connectrpc/connect-query";
 import { ArchiveIcon, PinIcon, RefreshCwIcon, SearchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { AccountStatusBadge } from "@/components/account-card";
+import { BackupDialog } from "@/components/backup-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,6 +32,7 @@ import {
 } from "@/components/ui/table";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { BackupService } from "@/gen/wabkp/v1/backup_pb";
 import { type Chat, ChatKind, ChatService } from "@/gen/wabkp/v1/chat_pb";
 import {
   KIND_FILTERS,
@@ -41,6 +43,7 @@ import {
   lastMessageText,
 } from "@/lib/chats";
 import { formatJid } from "@/lib/account";
+import { defaultFormValues, isJobBusy, jobStateStyle, toJobConfig } from "@/lib/jobs";
 import { useChatSelection } from "@/stores/chat-selection";
 
 const PAGE_SIZE = 50;
@@ -83,7 +86,13 @@ function ChatList({ accountId }: { accountId: bigint }) {
       pageParamKey: "pageToken",
       getNextPageParam: (last) => last.nextPageToken || undefined,
       // New chats and names arrive while the history is loading.
-      refetchInterval: syncing ? 5000 : false,
+      refetchInterval: (q) =>
+        syncing ||
+        q.state.data?.pages.some((p) =>
+          p.chats.some((c) => c.jobState !== 0 && isJobBusy(c.jobState)),
+        )
+          ? 5000
+          : false,
     },
   );
   const chats = useMemo(() => query.data?.pages.flatMap((p) => p.chats) ?? [], [query.data]);
@@ -221,6 +230,7 @@ function ChatTable({ chats }: { chats: Chat[] }) {
           </TableHead>
           <TableHead>Chat</TableHead>
           <TableHead>Kind</TableHead>
+          <TableHead>Backup</TableHead>
           <TableHead>Last message</TableHead>
           <TableHead className="text-right">In inbox</TableHead>
           <TableHead className="w-16" />
@@ -283,6 +293,19 @@ function ChatRow({
           {kind.label}
         </Badge>
       </TableCell>
+      <TableCell>
+        {chat.jobState !== 0 ? (
+          <Badge
+            variant="outline"
+            className={jobStateStyle(chat.jobState, chat.jobPaused).className}
+            data-testid="chat-job-state"
+          >
+            {jobStateStyle(chat.jobState, chat.jobPaused).label}
+          </Badge>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        )}
+      </TableCell>
       <TableCell
         className="text-muted-foreground"
         title={chat.lastMsgAt ? timestampDate(chat.lastMsgAt).toLocaleString() : undefined}
@@ -304,8 +327,12 @@ function ChatRow({
 
 /** The bar at the bottom. It shows the number of selected chats. */
 function SelectionBar() {
-  const count = useChatSelection((s) => s.selected.size);
+  const selected = useChatSelection((s) => s.selected);
   const clear = useChatSelection((s) => s.clear);
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const create = useMutation(BackupService.method.createJobs);
+  const count = selected.size;
   if (count === 0) return null;
   return (
     <div
@@ -318,12 +345,33 @@ function SelectionBar() {
           <Button variant="ghost" size="sm" onClick={clear}>
             Clear
           </Button>
-          {/* Backup jobs are added in a later phase. */}
-          <Button size="sm" disabled title="Backup jobs are not available yet">
-            Back up
+          <Button size="sm" onClick={() => setOpen(true)}>
+            Back up {count} {count === 1 ? "chat" : "chats"}
           </Button>
         </div>
       </div>
+      {open && (
+        <BackupDialog
+          open
+          onOpenChange={setOpen}
+          title={`Back up ${count} ${count === 1 ? "chat" : "chats"}`}
+          description="Choose how and what to save."
+          submitLabel="Start backup"
+          initial={defaultFormValues()}
+          onSubmit={async (values) => {
+            try {
+              await create.mutateAsync({ chatIds: [...selected], config: toJobConfig(values) });
+            } catch (err) {
+              // The server names the chat that already has a job.
+              toast.error(ConnectError.from(err).rawMessage);
+              throw err;
+            }
+            toast.success(`Backup started for ${count} ${count === 1 ? "chat" : "chats"}`);
+            clear();
+            await navigate("/jobs");
+          }}
+        />
+      )}
     </div>
   );
 }

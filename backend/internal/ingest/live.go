@@ -14,10 +14,11 @@ import (
 	archivev1 "github.com/dusansimic/wabkp/backend/gen/wabkp/archive/v1"
 )
 
-// HandleMessage handles a live message. Message content is not stored here
-// (backup jobs do that in a later phase). The handler only keeps the chat
-// catalog current: it creates unknown chats, moves last_msg_at and learns push
-// names. Errors are returned, so WhatsApp delivers the message again.
+// HandleMessage handles a live message. It keeps the chat catalog current: it
+// creates unknown chats, moves last_msg_at and learns push names. If the chat
+// has a continuous backup job that is not paused, it also stages the message
+// (media downloads are queued by the staged hook). The handler only writes to
+// Postgres. Errors are returned, so WhatsApp delivers the message again.
 func (s *Service) HandleMessage(ctx context.Context, accountID int64, evt *events.Message) error {
 	chatJID := evt.Info.Chat
 	if !isTrackedChat(chatJID) {
@@ -63,8 +64,8 @@ func (s *Service) HandleMessage(ctx context.Context, accountID int64, evt *event
 		s.requestNames(ctx, accountID, 5*time.Second)
 	}
 
+	res.ApplySender(ctx, &nm)
 	if !evt.Info.IsFromMe && evt.Info.PushName != "" && nm.SenderJID != "" {
-		res.ApplySender(ctx, &nm)
 		if err := s.q.UpsertParticipants(ctx, sqlcgen.UpsertParticipantsParams{
 			AccountID: accountID, Jids: []string{nm.SenderJID}, AltJids: []string{nm.SenderAltJID},
 			DisplayNames: []string{""}, PushNames: []string{trimmed(evt.Info.PushName)},
@@ -72,7 +73,8 @@ func (s *Service) HandleMessage(ctx context.Context, accountID int64, evt *event
 			return fmt.Errorf("save push name: %w", err)
 		}
 	}
-	return nil
+	// A chat with a continuous backup job also stores the message.
+	return s.stageLive(ctx, row.ID, nm)
 }
 
 func trimmed(s string) string { return strings.TrimSpace(s) }

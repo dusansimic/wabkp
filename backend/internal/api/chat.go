@@ -155,6 +155,9 @@ func (s ChatService) ListChats(ctx context.Context, req *wabkpv1.ListChatsReques
 	if req.Archived != nil {
 		p.Archived = pgtype.Bool{Bool: req.GetArchived(), Valid: true}
 	}
+	if req.HasJob != nil {
+		p.HasJob = pgtype.Bool{Bool: req.GetHasJob(), Valid: true}
+	}
 	if tok := req.GetPageToken(); tok != "" {
 		t, err := decodeChatPageToken(tok)
 		if err != nil {
@@ -182,6 +185,9 @@ func (s ChatService) ListChats(ctx context.Context, req *wabkpv1.ListChatsReques
 			LastMsgAt: r.LastMsgAt, EphemeralSeconds: r.EphemeralSeconds, HistoryEndType: r.HistoryEndType,
 			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		}, r.InboxMsgCount)
+		out.Chats[i].JobState = int32(stateFromName[r.JobState])
+		out.Chats[i].JobPaused = r.JobPaused
+		out.Chats[i].JobMode = r.JobMode
 	}
 	return out, nil
 }

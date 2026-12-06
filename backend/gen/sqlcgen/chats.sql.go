@@ -195,19 +195,25 @@ WITH page AS (
            OR c.jid ILIKE $3::text ESCAPE '\'
            OR c.alt_jid ILIKE $3::text ESCAPE '\')
       AND ($4::boolean IS NULL OR c.archived = $4::boolean)
-      AND ($5::timestamptz IS NULL
-           OR c.last_msg_at < $5::timestamptz
-           OR (c.last_msg_at = $5::timestamptz AND c.id > $6::bigint))
+      AND ($5::boolean IS NULL
+           OR EXISTS (SELECT 1 FROM app.backup_jobs bj WHERE bj.chat_id = c.id) = $5::boolean)
+      AND ($6::timestamptz IS NULL
+           OR c.last_msg_at < $6::timestamptz
+           OR (c.last_msg_at = $6::timestamptz AND c.id > $7::bigint))
     ORDER BY c.last_msg_at DESC, c.id
-    LIMIT $7
+    LIMIT $8
 )
 SELECT p.id, p.account_id, p.jid, p.alt_jid, p.kind, p.name, p.name_rank, p.archived, p.pinned, p.muted_until, p.last_msg_at, p.ephemeral_seconds, p.history_end_type, p.created_at, p.updated_at,
+       COALESCE(j.state, '')::text AS job_state,
+       COALESCE(j.paused, false)::boolean AS job_paused,
+       COALESCE(j.mode, '')::text AS job_mode,
        COALESCE((SELECT sum(h.msg_count)
                  FROM app.history_blob_chats h
                  JOIN app.history_blobs b ON b.id = h.blob_id
                  WHERE b.account_id = p.account_id
                    AND h.chat_jid IN (p.jid, p.alt_jid)), 0)::bigint AS inbox_msg_count
 FROM page p
+LEFT JOIN app.backup_jobs j ON j.chat_id = p.id
 ORDER BY p.last_msg_at DESC, p.id
 `
 
@@ -216,6 +222,7 @@ type ListChatsParams struct {
 	Kinds     []string
 	Pattern   pgtype.Text
 	Archived  pgtype.Bool
+	HasJob    pgtype.Bool
 	AfterTs   pgtype.Timestamptz
 	AfterID   pgtype.Int8
 	PageLimit int32
@@ -237,6 +244,9 @@ type ListChatsRow struct {
 	HistoryEndType   pgtype.Int2
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
+	JobState         string
+	JobPaused        bool
+	JobMode          string
 	InboxMsgCount    int64
 }
 
@@ -248,6 +258,7 @@ func (q *Queries) ListChats(ctx context.Context, arg ListChatsParams) ([]ListCha
 		arg.Kinds,
 		arg.Pattern,
 		arg.Archived,
+		arg.HasJob,
 		arg.AfterTs,
 		arg.AfterID,
 		arg.PageLimit,
@@ -275,6 +286,9 @@ func (q *Queries) ListChats(ctx context.Context, arg ListChatsParams) ([]ListCha
 			&i.HistoryEndType,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.JobState,
+			&i.JobPaused,
+			&i.JobMode,
 			&i.InboxMsgCount,
 		); err != nil {
 			return nil, err

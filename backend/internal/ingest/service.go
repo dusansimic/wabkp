@@ -74,6 +74,9 @@ type Service struct {
 	enc *zstd.Encoder
 	dec *zstd.Decoder
 
+	// stagedHook is set by the jobs service.
+	stagedHook StagedHook
+
 	// namesRequested has the accounts for which the first names refresh
 	// was queued in this process.
 	namesRequested sync.Map
@@ -172,9 +175,19 @@ func (s *Service) OnAccountDelete(ctx context.Context, accountID int64, deleteDa
 	if err != nil {
 		return fmt.Errorf("list inbox objects: %w", err)
 	}
+	// Media files and profile pictures of the account.
+	mediaKeys, err := s.q.ListMediaKeysByAccount(ctx, accountID)
+	if err != nil {
+		return fmt.Errorf("list media objects: %w", err)
+	}
+	avatarKeys, err := s.q.ListAvatarKeysByAccount(ctx, accountID)
+	if err != nil {
+		return fmt.Errorf("list avatar objects: %w", err)
+	}
+	keys = append(append(keys, mediaKeys...), avatarKeys...)
 	for _, key := range keys {
 		if err := s.objects.Delete(ctx, key); err != nil {
-			return fmt.Errorf("delete inbox object: %w", err)
+			return fmt.Errorf("delete object: %w", err)
 		}
 	}
 	tx, err := s.pool.Begin(ctx)
@@ -185,7 +198,7 @@ func (s *Service) OnAccountDelete(ctx context.Context, accountID int64, deleteDa
 	q := s.q.WithTx(tx)
 	// Messages go with the chats (cascade). Media rows are referenced by messages.
 	for _, step := range []func(context.Context, int64) error{
-		q.DeleteChatsByAccount, q.DeleteMediaByAccount, q.DeleteParticipantsByAccount, q.DeleteHistoryBlobsByAccount,
+		q.DeleteChatsByAccount, q.DeleteMediaByAccount, q.DeleteAvatarsByAccount, q.DeleteParticipantsByAccount, q.DeleteHistoryBlobsByAccount,
 	} {
 		if err := step(ctx, accountID); err != nil {
 			return fmt.Errorf("delete account data: %w", err)

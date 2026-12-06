@@ -1,0 +1,210 @@
+syntax = "proto3";
+
+package wabkp.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wabkp/v1/chat.proto";
+
+// BackupService manages backup jobs. One job backs up one chat.
+service BackupService {
+  // CreateJobs creates one job per chat with the same config. It fails with
+  // FAILED_PRECONDITION if a chat has a job already (nothing is created).
+  rpc CreateJobs(CreateJobsRequest) returns (CreateJobsResponse);
+  // UpdateJob changes the config of a job.
+  rpc UpdateJob(UpdateJobRequest) returns (UpdateJobResponse);
+  rpc PauseJob(PauseJobRequest) returns (PauseJobResponse);
+  rpc ResumeJob(ResumeJobRequest) returns (ResumeJobResponse);
+  // RunSnapshotAgain imports a finished snapshot job again.
+  rpc RunSnapshotAgain(RunSnapshotAgainRequest) returns (RunSnapshotAgainResponse);
+  // RetryFailedMedia queues the failed media files of a job again.
+  rpc RetryFailedMedia(RetryFailedMediaRequest) returns (RetryFailedMediaResponse);
+  // DeleteJob deletes a job. With delete_data it also deletes the messages,
+  // segments and media files of the chat that no other chat uses.
+  rpc DeleteJob(DeleteJobRequest) returns (DeleteJobResponse);
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
+  // GetJobProgress returns the counters of one job.
+  rpc GetJobProgress(GetJobProgressRequest) returns (GetJobProgressResponse);
+  // WatchProgress sends the jobs with their progress every 2 seconds until the
+  // client closes the stream.
+  rpc WatchProgress(WatchProgressRequest) returns (stream WatchProgressResponse);
+}
+
+enum JobMode {
+  JOB_MODE_UNSPECIFIED = 0;
+  // History once, then live capture of new messages.
+  JOB_MODE_CONTINUOUS = 1;
+  // History once. "Run again" imports again.
+  JOB_MODE_SNAPSHOT = 2;
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_CREATED = 1;
+  JOB_STATE_IMPORTING = 2;
+  JOB_STATE_DEEP_HISTORY = 3;
+  JOB_STATE_MEDIA = 4;
+  JOB_STATE_LIVE = 5;
+  JOB_STATE_DONE = 6;
+  JOB_STATE_FAILED = 7;
+}
+
+// ContentKind is one item of the content checklist.
+enum ContentKind {
+  CONTENT_KIND_UNSPECIFIED = 0;
+  // Text and all non-media messages. Always on.
+  CONTENT_KIND_TEXT = 1;
+  CONTENT_KIND_PHOTOS = 2;
+  CONTENT_KIND_VIDEOS = 3;
+  CONTENT_KIND_VIDEO_NOTES = 4;
+  CONTENT_KIND_VOICE_NOTES = 5;
+  CONTENT_KIND_AUDIO_FILES = 6;
+  CONTENT_KIND_DOCUMENTS = 7;
+  CONTENT_KIND_STICKERS = 8;
+  CONTENT_KIND_PROFILE_PICTURES = 9;
+}
+
+message JobConfig {
+  JobMode mode = 1;
+  // The text kind is always added by the server.
+  repeated ContentKind kinds = 2;
+  // Only messages in this range are stored. Not set: no limit.
+  google.protobuf.Timestamp from = 3;
+  google.protobuf.Timestamp to = 4;
+  // Ask the phone for older messages than the history sync gave.
+  bool fetch_older = 5;
+}
+
+message Job {
+  int64 id = 1;
+  int64 chat_id = 2;
+  string chat_name = 3;
+  ChatKind chat_kind = 4;
+  int64 account_id = 5;
+  // Push name of the account, or its JID.
+  string account_name = 6;
+  string account_status = 7;
+  string account_status_detail = 8;
+  JobConfig config = 9;
+  JobState state = 10;
+  string state_detail = 11;
+  bool paused = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp last_run_at = 14;
+}
+
+// MediaCounts are the media files of one content kind (or of all kinds).
+message MediaCounts {
+  // Not stored yet: pending, downloading and waiting for a phone answer.
+  int64 pending = 1;
+  int64 stored = 2;
+  int64 failed = 3;
+  int64 unavailable = 4;
+  int64 skipped = 5;
+}
+
+message MediaKindCounts {
+  // The kind of the messages that carry the files (a MessageKind number).
+  int32 message_kind = 1;
+  MediaCounts counts = 2;
+}
+
+message JobProgress {
+  int64 job_id = 1;
+  // Messages not sealed into a segment yet, and messages in segments.
+  int64 staged_messages = 2;
+  int64 sealed_messages = 3;
+  MediaCounts media = 4;
+  repeated MediaKindCounts media_by_kind = 5;
+  // Size of the stored media files.
+  int64 media_bytes = 6;
+}
+
+message JobWithProgress {
+  Job job = 1;
+  JobProgress progress = 2;
+}
+
+message CreateJobsRequest {
+  repeated int64 chat_ids = 1;
+  JobConfig config = 2;
+}
+
+message CreateJobsResponse {
+  repeated Job jobs = 1;
+}
+
+message UpdateJobRequest {
+  int64 id = 1;
+  JobConfig config = 2;
+}
+
+message UpdateJobResponse {
+  Job job = 1;
+}
+
+message PauseJobRequest {
+  int64 id = 1;
+}
+
+message PauseJobResponse {
+  Job job = 1;
+}
+
+message ResumeJobRequest {
+  int64 id = 1;
+}
+
+message ResumeJobResponse {
+  Job job = 1;
+}
+
+message RunSnapshotAgainRequest {
+  int64 id = 1;
+}
+
+message RunSnapshotAgainResponse {
+  Job job = 1;
+}
+
+message RetryFailedMediaRequest {
+  int64 id = 1;
+}
+
+message RetryFailedMediaResponse {
+  // Number of files that were queued again.
+  int64 queued = 1;
+}
+
+message DeleteJobRequest {
+  int64 id = 1;
+  bool delete_data = 2;
+}
+
+message DeleteJobResponse {}
+
+message ListJobsRequest {
+  // 0 means all accounts.
+  int64 account_id = 1;
+}
+
+message ListJobsResponse {
+  repeated Job jobs = 1;
+}
+
+message GetJobProgressRequest {
+  int64 id = 1;
+}
+
+message GetJobProgressResponse {
+  Job job = 1;
+  JobProgress progress = 2;
+}
+
+message WatchProgressRequest {
+  // 0 means all accounts.
+  int64 account_id = 1;
+}
+
+message WatchProgressResponse {
+  repeated JobWithProgress jobs = 1;
+}

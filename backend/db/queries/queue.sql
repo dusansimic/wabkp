@@ -62,3 +62,10 @@ DELETE FROM app.tasks WHERE state = 'done' AND finished_at < @before;
 
 -- name: GetTask :one
 SELECT * FROM app.tasks WHERE id = $1;
+
+-- Puts the task back to run at run_at without counting the attempt. The task
+-- waited for something (for example a banned account) and did not fail.
+-- name: PostponeTask :exec
+UPDATE app.tasks
+SET state = 'queued', locked_until = NULL, run_at = @run_at, attempts = GREATEST(attempts - 1, 0)
+WHERE id = @id AND state = 'running';

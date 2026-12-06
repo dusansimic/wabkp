@@ -17,7 +17,10 @@ import (
 	"github.com/dusansimic/wabkp/backend/internal/auth"
 	"github.com/dusansimic/wabkp/backend/internal/config"
 	"github.com/dusansimic/wabkp/backend/internal/db"
+	"github.com/dusansimic/wabkp/backend/internal/history"
 	"github.com/dusansimic/wabkp/backend/internal/ingest"
+	"github.com/dusansimic/wabkp/backend/internal/jobs"
+	"github.com/dusansimic/wabkp/backend/internal/media"
 	"github.com/dusansimic/wabkp/backend/internal/queue"
 	"github.com/dusansimic/wabkp/backend/internal/server"
 	"github.com/dusansimic/wabkp/backend/internal/storage"
@@ -190,12 +193,34 @@ func serve() error {
 		return err
 	}
 	archiveSvc.RegisterTasks(jobQueue)
+
+	// History requests, media downloads and the backup jobs. The history
+	// fetcher subscribes after the ingest: the ingest stores and stages the
+	// answer first, then the waiting job continues.
+	historyFetcher := history.New(history.Options{Interval: cfg.HistoryRequestInterval})
+	historyFetcher.Subscribe(waManager.Router())
+	mediaSvc := media.New(media.Options{
+		Pool: pool, Objects: store, Clients: waManager, Accounts: accounts, Queue: jobQueue, Log: log,
+		TmpDir: cfg.TmpDir, Concurrency: cfg.MediaConcurrency,
+	})
+	mediaSvc.Subscribe(waManager.Router())
+	mediaSvc.RegisterTasks(jobQueue)
+	jobsSvc := jobs.New(jobs.Options{
+		Pool: pool, Archive: archiveSvc, Importer: ingestSvc, Media: mediaSvc, Fetcher: historyFetcher,
+		Objects: store, Clients: waManager, Accounts: accounts, Queue: jobQueue, Log: log,
+	})
+	jobsSvc.RegisterTasks(jobQueue)
+	ingestSvc.SetStagedHook(jobsSvc.OnStaged)
 	// The archive hook runs first: it finds the segments through the chats
 	// that the ingest hook deletes.
 	waManager.OnDelete(archiveSvc.OnAccountDelete)
 	waManager.OnDelete(ingestSvc.OnAccountDelete)
 	jobQueue.Start(ctx)
 	go archiveSvc.RunSchedule(ctx)
+	go mediaSvc.RunSchedule(ctx)
+	if err := jobsSvc.Start(ctx); err != nil {
+		return fmt.Errorf("start backup jobs: %w", err)
+	}
 
 	if err := waManager.Start(ctx); err != nil {
 		return fmt.Errorf("start whatsapp manager: %w", err)
@@ -206,7 +231,7 @@ func serve() error {
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Deps{
 			DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts,
-			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Log: log,
+			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Jobs: jobsSvc, Objects: store, Done: ctx.Done(), Log: log,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

@@ -40,7 +40,15 @@ type Deps struct {
 	Names api.NameRefresher
 	// Messages reads the messages of a chat. Required.
 	Messages api.ChatReader
-	Log      *slog.Logger
+	// Jobs runs the backup jobs. Required.
+	Jobs api.JobManager
+	// Objects opens stored objects for /files routes. Required.
+	Objects api.ObjectOpener
+	// Done is closed when the server shuts down. It ends the progress streams.
+	Done <-chan struct{}
+	// ProgressInterval is the time between two pushes of WatchProgress. Default 2 seconds.
+	ProgressInterval time.Duration
+	Log              *slog.Logger
 }
 
 // New returns the root HTTP handler.
@@ -53,6 +61,9 @@ func New(deps Deps) http.Handler {
 	wabkpv1connect.RegisterAuthServiceHandler(rpc, api.AuthService{Auth: deps.Auth})
 	wabkpv1connect.RegisterAccountServiceHandler(rpc, api.AccountService{Manager: deps.WA, Accounts: deps.Accounts, Log: deps.Log})
 	wabkpv1connect.RegisterChatServiceHandler(rpc, api.ChatService{Queries: deps.Queries, Accounts: deps.Accounts, Names: deps.Names})
+	wabkpv1connect.RegisterBackupServiceHandler(rpc, api.BackupService{
+		Jobs: deps.Jobs, Queries: deps.Queries, Done: deps.Done, ProgressInterval: deps.ProgressInterval,
+	})
 	connecthttp.Mount(mux, rpc)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -61,8 +72,10 @@ func New(deps Deps) http.Handler {
 	})
 	mux.HandleFunc("GET /readyz", readyz(deps))
 
-	// Plain routes under /files/ (exports, media) are added in later phases.
-	// Wrap each of them with deps.Auth.RequireSession.
+	// Plain routes under /files/ need a session. Exports are added in a later phase.
+	mux.Handle("GET /files/media/{id}", deps.Auth.RequireSession(api.MediaFiles{
+		Queries: deps.Queries, Objects: deps.Objects, Log: deps.Log,
+	}))
 
 	mux.Handle("/", web.Handler())
 	return mux

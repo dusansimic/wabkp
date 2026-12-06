@@ -157,8 +157,14 @@ type Chat struct {
 	HistoryEndType   HistoryEndType         `protobuf:"varint,11,opt,name=history_end_type,json=historyEndType,proto3,enum=wabkp.v1.HistoryEndType" json:"history_end_type,omitempty"`
 	// Number of messages of this chat in the history inbox.
 	InboxMessageCount int64 `protobuf:"varint,12,opt,name=inbox_message_count,json=inboxMessageCount,proto3" json:"inbox_message_count,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Backup job of this chat. job_state is a wabkp.v1.JobState number, 0 if the
+	// chat has no job.
+	JobState  int32 `protobuf:"varint,13,opt,name=job_state,json=jobState,proto3" json:"job_state,omitempty"`
+	JobPaused bool  `protobuf:"varint,14,opt,name=job_paused,json=jobPaused,proto3" json:"job_paused,omitempty"`
+	// "continuous", "snapshot" or empty.
+	JobMode       string `protobuf:"bytes,15,opt,name=job_mode,json=jobMode,proto3" json:"job_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Chat) Reset() {
@@ -275,6 +281,27 @@ func (x *Chat) GetInboxMessageCount() int64 {
 	return 0
 }
 
+func (x *Chat) GetJobState() int32 {
+	if x != nil {
+		return x.JobState
+	}
+	return 0
+}
+
+func (x *Chat) GetJobPaused() bool {
+	if x != nil {
+		return x.JobPaused
+	}
+	return false
+}
+
+func (x *Chat) GetJobMode() string {
+	if x != nil {
+		return x.JobMode
+	}
+	return ""
+}
+
 type ListChatsRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	AccountId int64                  `protobuf:"varint,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
@@ -287,7 +314,9 @@ type ListChatsRequest struct {
 	// Default 50, maximum 200.
 	PageSize int32 `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	// From the previous response. Empty for the first page.
-	PageToken     string `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageToken string `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Not set: all chats. True: only chats with a backup job. False: only chats without.
+	HasJob        *bool `protobuf:"varint,7,opt,name=has_job,json=hasJob,proto3,oneof" json:"has_job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -362,6 +391,13 @@ func (x *ListChatsRequest) GetPageToken() string {
 		return x.PageToken
 	}
 	return ""
+}
+
+func (x *ListChatsRequest) GetHasJob() bool {
+	if x != nil && x.HasJob != nil {
+		return *x.HasJob
+	}
+	return false
 }
 
 type ListChatsResponse struct {
@@ -598,7 +634,7 @@ var File_wabkp_v1_chat_proto protoreflect.FileDescriptor
 
 const file_wabkp_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x13wabkp/v1/chat.proto\x12\bwabkp.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xad\x03\n" +
+	"\x13wabkp/v1/chat.proto\x12\bwabkp.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x84\x04\n" +
 	"\x04Chat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1d\n" +
 	"\n" +
@@ -613,7 +649,11 @@ const file_wabkp_v1_chat_proto_rawDesc = "" +
 	"\x11ephemeral_seconds\x18\n" +
 	" \x01(\x05R\x10ephemeralSeconds\x12B\n" +
 	"\x10history_end_type\x18\v \x01(\x0e2\x18.wabkp.v1.HistoryEndTypeR\x0ehistoryEndType\x12.\n" +
-	"\x13inbox_message_count\x18\f \x01(\x03R\x11inboxMessageCount\"\xdd\x01\n" +
+	"\x13inbox_message_count\x18\f \x01(\x03R\x11inboxMessageCount\x12\x1b\n" +
+	"\tjob_state\x18\r \x01(\x05R\bjobState\x12\x1d\n" +
+	"\n" +
+	"job_paused\x18\x0e \x01(\bR\tjobPaused\x12\x19\n" +
+	"\bjob_mode\x18\x0f \x01(\tR\ajobMode\"\x87\x02\n" +
 	"\x10ListChatsRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x03R\taccountId\x12(\n" +
@@ -622,8 +662,11 @@ const file_wabkp_v1_chat_proto_rawDesc = "" +
 	"\barchived\x18\x04 \x01(\bH\x00R\barchived\x88\x01\x01\x12\x1b\n" +
 	"\tpage_size\x18\x05 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x06 \x01(\tR\tpageTokenB\v\n" +
-	"\t_archived\"a\n" +
+	"page_token\x18\x06 \x01(\tR\tpageToken\x12\x1c\n" +
+	"\ahas_job\x18\a \x01(\bH\x01R\x06hasJob\x88\x01\x01B\v\n" +
+	"\t_archivedB\n" +
+	"\n" +
+	"\b_has_job\"a\n" +
 	"\x11ListChatsResponse\x12$\n" +
 	"\x05chats\x18\x01 \x03(\v2\x0e.wabkp.v1.ChatR\x05chats\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\" \n" +

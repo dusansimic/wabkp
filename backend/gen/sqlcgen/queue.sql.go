@@ -191,6 +191,24 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (AppTask, error) {
 	return i, err
 }
 
+const postponeTask = `-- name: PostponeTask :exec
+UPDATE app.tasks
+SET state = 'queued', locked_until = NULL, run_at = $1, attempts = GREATEST(attempts - 1, 0)
+WHERE id = $2 AND state = 'running'
+`
+
+type PostponeTaskParams struct {
+	RunAt pgtype.Timestamptz
+	ID    int64
+}
+
+// Puts the task back to run at run_at without counting the attempt. The task
+// waited for something (for example a banned account) and did not fail.
+func (q *Queries) PostponeTask(ctx context.Context, arg PostponeTaskParams) error {
+	_, err := q.db.Exec(ctx, postponeTask, arg.RunAt, arg.ID)
+	return err
+}
+
 const recoverStaleTasks = `-- name: RecoverStaleTasks :execrows
 UPDATE app.tasks
 SET state = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'queued' END,

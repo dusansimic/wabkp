@@ -112,6 +112,48 @@ type FakeClient struct {
 	GroupsErr error
 	// GroupInfos is the answer of GetGroupInfo.
 	GroupInfos map[types.JID]*types.GroupInfo
+
+	// DownloadFn is called by DownloadToFile. It writes the media into file.
+	// Default: fails with an error.
+	DownloadFn func(ctx context.Context, msg whatsmeow.DownloadableMessage, file whatsmeow.File) error
+	// RetryErr makes SendMediaRetryReceipt fail.
+	RetryErr error
+	// PeerFn is called by SendPeerMessage. Default: succeeds.
+	PeerFn func(ctx context.Context, msg *waE2E.Message) error
+	// PictureFn is the answer of GetProfilePictureInfo.
+	PictureFn func(jid types.JID) (*types.ProfilePictureInfo, error)
+
+	retries  []RetryReceipt
+	oldest   []types.MessageInfo
+	peerSent int
+}
+
+// RetryReceipt is a call of SendMediaRetryReceipt.
+type RetryReceipt struct {
+	Info     types.MessageInfo
+	MediaKey []byte
+	At       time.Time
+}
+
+// RetryReceipts returns the media retry receipts that were sent.
+func (f *FakeClient) RetryReceipts() []RetryReceipt {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]RetryReceipt(nil), f.retries...)
+}
+
+// HistoryRequests returns the oldest-message arguments of the history requests that were built.
+func (f *FakeClient) HistoryRequests() []types.MessageInfo {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]types.MessageInfo(nil), f.oldest...)
+}
+
+// PeerMessagesSent returns the number of SendPeerMessage calls.
+func (f *FakeClient) PeerMessagesSent() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.peerSent
 }
 
 var _ wa.Client = (*FakeClient)(nil)
@@ -268,18 +310,41 @@ func (f *FakeClient) Download(context.Context, whatsmeow.DownloadableMessage) ([
 	return nil, errNotImplemented
 }
 
-func (f *FakeClient) DownloadToFile(context.Context, whatsmeow.DownloadableMessage, whatsmeow.File) error {
-	return errNotImplemented
+func (f *FakeClient) DownloadToFile(ctx context.Context, msg whatsmeow.DownloadableMessage, file whatsmeow.File) error {
+	f.record("DownloadToFile")
+	if f.DownloadFn == nil {
+		return errNotImplemented
+	}
+	return f.DownloadFn(ctx, msg, file)
 }
 
-func (f *FakeClient) SendMediaRetryReceipt(context.Context, *types.MessageInfo, []byte) error {
-	return errNotImplemented
+func (f *FakeClient) SendMediaRetryReceipt(_ context.Context, info *types.MessageInfo, key []byte) error {
+	f.record("SendMediaRetryReceipt")
+	if f.RetryErr != nil {
+		return f.RetryErr
+	}
+	f.mu.Lock()
+	f.retries = append(f.retries, RetryReceipt{Info: *info, MediaKey: key, At: time.Now()})
+	f.mu.Unlock()
+	return nil
 }
 
-func (f *FakeClient) BuildHistorySyncRequest(*types.MessageInfo, int) *waE2E.Message { return nil }
+func (f *FakeClient) BuildHistorySyncRequest(oldest *types.MessageInfo, _ int) *waE2E.Message {
+	f.mu.Lock()
+	f.oldest = append(f.oldest, *oldest)
+	f.mu.Unlock()
+	return &waE2E.Message{}
+}
 
-func (f *FakeClient) SendPeerMessage(context.Context, *waE2E.Message) (whatsmeow.SendResponse, error) {
-	return whatsmeow.SendResponse{}, errNotImplemented
+func (f *FakeClient) SendPeerMessage(ctx context.Context, msg *waE2E.Message) (whatsmeow.SendResponse, error) {
+	f.record("SendPeerMessage")
+	f.mu.Lock()
+	f.peerSent++
+	f.mu.Unlock()
+	if f.PeerFn != nil {
+		return whatsmeow.SendResponse{}, f.PeerFn(ctx, msg)
+	}
+	return whatsmeow.SendResponse{}, nil
 }
 
 func (f *FakeClient) GetJoinedGroups(context.Context) ([]*types.GroupInfo, error) {
@@ -302,8 +367,12 @@ func (f *FakeClient) GetGroupInfo(_ context.Context, jid types.JID) (*types.Grou
 	return nil, errors.New("watest: group not found")
 }
 
-func (f *FakeClient) GetProfilePictureInfo(context.Context, types.JID, *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error) {
-	return nil, errNotImplemented
+func (f *FakeClient) GetProfilePictureInfo(_ context.Context, jid types.JID, _ *whatsmeow.GetProfilePictureParams) (*types.ProfilePictureInfo, error) {
+	f.record("GetProfilePictureInfo")
+	if f.PictureFn == nil {
+		return nil, errNotImplemented
+	}
+	return f.PictureFn(jid)
 }
 
 // ParseWebMessage runs the real whatsmeow parser with the JID of the device.

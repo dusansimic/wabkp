@@ -415,3 +415,30 @@ func TestEnqueueWithoutKindFails(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestPostponeRunsLaterWithoutCountingTheAttempt(t *testing.T) {
+	pool := dbtest.Pool(t)
+	q := New(pool, fastOpts())
+	var runs atomic.Int32
+	q.Handle("wait", 1, func(_ context.Context, task Task) error {
+		if runs.Add(1) < 3 {
+			return Postpone(30*time.Millisecond, "account is banned")
+		}
+		if task.Attempts != 1 {
+			t.Errorf("attempts = %d, a postponed run must not count", task.Attempts)
+		}
+		return nil
+	})
+	res, err := q.Enqueue(context.Background(), EnqueueOptions{Kind: "wait", MaxAttempts: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start(t, q)
+	waitFor(t, "task done", func() bool { return getTask(t, pool, res.ID).State == "done" })
+	if runs.Load() != 3 {
+		t.Errorf("%d runs, want 3", runs.Load())
+	}
+	if !IsPostpone(Postpone(time.Second, "x")) || IsPostpone(errors.New("x")) {
+		t.Error("IsPostpone is wrong")
+	}
+}

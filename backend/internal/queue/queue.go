@@ -76,6 +76,23 @@ func Permanent(err error) error {
 	return permanentError{err}
 }
 
+type postponeError struct {
+	delay  time.Duration
+	reason string
+}
+
+func (e postponeError) Error() string { return "postponed: " + e.reason }
+
+// Postpone is a handler result that runs the task again after the delay,
+// without counting an attempt. Use it when the task must wait for something
+// (for example for an account that is banned or offline) and did not fail.
+func Postpone(delay time.Duration, reason string) error {
+	return postponeError{delay: delay, reason: reason}
+}
+
+// IsPostpone tells if the error is a result of Postpone.
+func IsPostpone(err error) bool { return errors.As(err, new(postponeError)) }
+
 // EnqueueOptions describe a new task.
 type EnqueueOptions struct {
 	Kind string
@@ -389,6 +406,13 @@ func (q *Queue) finish(ctx context.Context, stopping bool, task Task, err error)
 		// The queue is shutting down. Run the task again later, no failure.
 		q.log.Info("task interrupted by shutdown, will run again", "task", task.ID, "kind", task.Kind)
 		perr = q.q.ReleaseTask(ctx, task.ID)
+	case errors.As(err, new(postponeError)):
+		var pp postponeError
+		errors.As(err, &pp)
+		perr = q.q.PostponeTask(ctx, sqlcgen.PostponeTaskParams{
+			ID:    task.ID,
+			RunAt: pgtype.Timestamptz{Time: time.Now().Add(pp.delay), Valid: true},
+		})
 	default:
 		var perm permanentError
 		isPermanent := errors.As(err, &perm)

@@ -54,6 +54,12 @@ message Chat {
   HistoryEndType history_end_type = 11;
   // Number of messages of this chat in the history inbox.
   int64 inbox_message_count = 12;
+  // Backup job of this chat. job_state is a wabkp.v1.JobState number, 0 if the
+  // chat has no job.
+  int32 job_state = 13;
+  bool job_paused = 14;
+  // "continuous", "snapshot" or empty.
+  string job_mode = 15;
 }
 
 message ListChatsRequest {
@@ -68,6 +74,8 @@ message ListChatsRequest {
   int32 page_size = 5;
   // From the previous response. Empty for the first page.
   string page_token = 6;
+  // Not set: all chats. True: only chats with a backup job. False: only chats without.
+  optional bool has_job = 7;
 }
 
 message ListChatsResponse {

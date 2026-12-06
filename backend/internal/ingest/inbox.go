@@ -85,6 +85,13 @@ func (s *Service) HandleHistorySync(ctx context.Context, accountID int64, evt *e
 	if data.GetProgress() >= historyDoneProgress {
 		s.requestNames(ctx, accountID, 10*time.Second)
 	}
+	// Chats with a backup job take the messages now (answers to on-demand
+	// requests too). The blob is safe, so a failure here is recoverable: the
+	// import step of the job reads the inbox again.
+	if err := s.stageHistoryForJobs(ctx, accountID, data); err != nil {
+		log.Error("history chunk could not be staged for backup jobs", "error", err)
+		return err
+	}
 	return nil
 }
 
@@ -382,6 +389,7 @@ func (s *Service) ImportChatFromInbox(ctx context.Context, accountID int64, chat
 	}
 	resolver := s.resolver(accountID)
 
+	sp := stageParams{accountID: accountID, chat: chat, from: from, to: to, parser: parser, resolver: resolver}
 	done := make(map[int64]bool)
 	pushNames := make(map[string]string)
 	for _, row := range rows {
@@ -395,17 +403,6 @@ func (s *Service) ImportChatFromInbox(ctx context.Context, accountID int64, chat
 		if err != nil {
 			return res, fmt.Errorf("read inbox blob %d: %w", row.ID, err)
 		}
-		var batch []NormalizedMessage
-		flush := func() error {
-			if len(batch) == 0 {
-				return nil
-			}
-			sr, err := s.StageMessages(ctx, chat.ID, batch)
-			res.Inserted += sr.Inserted
-			res.Skipped += sr.Skipped
-			batch = batch[:0]
-			return err
-		}
 		for _, conv := range blob.GetConversations() {
 			if !jids[conv.GetID()] {
 				continue
@@ -414,37 +411,9 @@ func (s *Service) ImportChatFromInbox(ctx context.Context, accountID int64, chat
 			if err != nil {
 				continue
 			}
-			for _, hm := range conv.GetMessages() {
-				wm := hm.GetMessage()
-				if wm == nil {
-					continue
-				}
-				ts := time.Unix(int64(wm.GetMessageTimestamp()), 0)
-				if (!from.IsZero() && ts.Before(from)) || (!to.IsZero() && ts.After(to)) {
-					continue
-				}
-				evt, err := parser.ParseWebMessage(convJID, wm)
-				if err != nil {
-					s.log.Debug("history message cannot be parsed", "account", accountID, "chat", chatJID, "error", err)
-					res.Skipped++
-					continue
-				}
-				nm, _ := Normalize(evt)
-				resolver.ApplySender(ctx, &nm)
-				res.Messages++
-				if !nm.FromMe && nm.PushName != "" && nm.SenderJID != "" {
-					pushNames[nm.SenderJID] = nm.PushName
-				}
-				batch = append(batch, nm)
-				if len(batch) >= stageBatchSize {
-					if err := flush(); err != nil {
-						return res, err
-					}
-				}
+			if err := s.stageConversation(ctx, sp, convJID, conv.GetMessages(), &res, pushNames); err != nil {
+				return res, err
 			}
-		}
-		if err := flush(); err != nil {
-			return res, err
 		}
 	}
 
@@ -459,6 +428,62 @@ func (s *Service) ImportChatFromInbox(ctx context.Context, accountID int64, chat
 		}
 	}
 	return res, nil
+}
+
+// stageParams are the fixed arguments of stageConversation.
+type stageParams struct {
+	accountID int64
+	chat      sqlcgen.AppChat
+	// from and to limit the time of the messages. A zero time means no limit.
+	from, to time.Time
+	parser   wa.WebMessageParser
+	resolver *Resolver
+}
+
+// stageConversation parses the history messages of one conversation of the
+// chat, normalizes them and stages them in batches. Counters go to res. Push
+// names of senders are collected in pushNames.
+func (s *Service) stageConversation(ctx context.Context, p stageParams, convJID types.JID, msgs []*waHistorySync.HistorySyncMsg, res *ImportResult, pushNames map[string]string) error {
+	var batch []NormalizedMessage
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		sr, err := s.StageMessages(ctx, p.chat.ID, batch)
+		res.Inserted += sr.Inserted
+		res.Skipped += sr.Skipped
+		batch = batch[:0]
+		return err
+	}
+	for _, hm := range msgs {
+		wm := hm.GetMessage()
+		if wm == nil {
+			continue
+		}
+		ts := time.Unix(int64(wm.GetMessageTimestamp()), 0)
+		if (!p.from.IsZero() && ts.Before(p.from)) || (!p.to.IsZero() && ts.After(p.to)) {
+			continue
+		}
+		evt, err := p.parser.ParseWebMessage(convJID, wm)
+		if err != nil {
+			s.log.Debug("history message cannot be parsed", "account", p.accountID, "chat", p.chat.Jid, "error", err)
+			res.Skipped++
+			continue
+		}
+		nm, _ := Normalize(evt)
+		p.resolver.ApplySender(ctx, &nm)
+		res.Messages++
+		if !nm.FromMe && nm.PushName != "" && nm.SenderJID != "" {
+			pushNames[nm.SenderJID] = nm.PushName
+		}
+		batch = append(batch, nm)
+		if len(batch) >= stageBatchSize {
+			if err := flush(); err != nil {
+				return err
+			}
+		}
+	}
+	return flush()
 }
 
 // findChat finds a chat of the account by any form of its JID.

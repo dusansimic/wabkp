@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
@@ -63,6 +66,70 @@ func (s *Store) Put(ctx context.Context, key string, body []byte, contentType st
 		return fmt.Errorf("put %q: %w", key, err)
 	}
 	return nil
+}
+
+// Upload stores an object from a reader of any size. Large bodies go as a
+// multipart upload (transfer manager), so memory stays bounded. Use it for
+// media files and exports.
+func (s *Store) Upload(ctx context.Context, key string, body io.Reader, contentType string) error {
+	tm := transfermanager.New(s.Client, func(o *transfermanager.Options) {
+		// Some S3-compatible servers do not accept the default checksums.
+		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
+		o.DisableChecksumValidation = true
+	})
+	in := &transfermanager.UploadObjectInput{Bucket: aws.String(s.Bucket), Key: aws.String(key), Body: body}
+	if contentType != "" {
+		in.ContentType = aws.String(contentType)
+	}
+	if _, err := tm.UploadObject(ctx, in); err != nil {
+		return fmt.Errorf("upload %q: %w", key, err)
+	}
+	return nil
+}
+
+// ObjectBody is an open object (a part of it, if a range was requested).
+type ObjectBody struct {
+	Body io.ReadCloser
+	// Size is the full size of the object.
+	Size int64
+	// ContentLength is the number of bytes in Body.
+	ContentLength int64
+	ContentType   string
+	// ContentRange is the Content-Range header value for a range answer, else empty.
+	ContentRange string
+	ETag         string
+	LastModified time.Time
+}
+
+// Open starts a read of an object. rangeHeader is an HTTP Range header value
+// ("bytes=0-99") or empty for the whole object. The caller closes Body.
+func (s *Store) Open(ctx context.Context, key, rangeHeader string) (*ObjectBody, error) {
+	in := &s3.GetObjectInput{Bucket: aws.String(s.Bucket), Key: aws.String(key)}
+	if rangeHeader != "" {
+		in.Range = aws.String(rangeHeader)
+	}
+	out, err := s.Client.GetObject(ctx, in)
+	if err != nil {
+		return nil, fmt.Errorf("open %q: %w", key, err)
+	}
+	ob := &ObjectBody{
+		Body:          out.Body,
+		ContentLength: aws.ToInt64(out.ContentLength),
+		ContentType:   aws.ToString(out.ContentType),
+		ContentRange:  aws.ToString(out.ContentRange),
+		ETag:          aws.ToString(out.ETag),
+		LastModified:  aws.ToTime(out.LastModified),
+	}
+	ob.Size = ob.ContentLength
+	if ob.ContentRange != "" {
+		// Format: bytes 0-99/1234
+		if _, total, ok := strings.Cut(ob.ContentRange, "/"); ok {
+			if n, err := strconv.ParseInt(total, 10, 64); err == nil {
+				ob.Size = n
+			}
+		}
+	}
+	return ob, nil
 }
 
 // Get reads a whole object into memory.

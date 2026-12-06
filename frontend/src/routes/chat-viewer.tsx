@@ -6,6 +6,7 @@ import {
   BanIcon,
   BarChart3Icon,
   ContactIcon,
+  DownloadIcon,
   FileTextIcon,
   HeadphonesIcon,
   ImageIcon,
@@ -18,13 +19,14 @@ import {
   VideoIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatKind, ChatService } from "@/gen/wabkp/v1/chat_pb";
-import { type Message, MessageKind, MessageService } from "@/gen/wabkp/v1/message_pb";
+import { type Message, MessageKind, MessageService, MediaState } from "@/gen/wabkp/v1/message_pb";
+import { mediaUrl } from "@/lib/jobs";
 import { chatTitle } from "@/lib/chats";
 import {
   type Row,
@@ -227,8 +229,78 @@ function MessageBody({ m }: { m: Message }) {
   );
 }
 
+/** A stored file shows inline. The files come from /files/media/{id} (needs the session). */
+function StoredMedia({ m, Icon }: { m: Message; Icon: LucideIcon }) {
+  const media = m.media!;
+  const src = mediaUrl(media.id);
+  let body: ReactNode;
+  switch (m.kind) {
+    case MessageKind.IMAGE:
+    case MessageKind.STICKER:
+      body = (
+        <img
+          src={src}
+          alt={kindLabel(m.kind)}
+          loading="lazy"
+          className={cn(
+            "max-h-80 rounded-lg object-contain",
+            m.kind === MessageKind.STICKER && "max-h-40",
+          )}
+          data-testid="media-image"
+        />
+      );
+      break;
+    case MessageKind.VIDEO:
+    case MessageKind.PTV:
+      body = (
+        <video
+          src={src}
+          controls
+          preload="metadata"
+          className={cn(
+            "max-h-80 rounded-lg",
+            m.kind === MessageKind.PTV && "size-56 rounded-full object-cover",
+          )}
+          data-testid="media-video"
+        />
+      );
+      break;
+    case MessageKind.VOICE:
+    case MessageKind.AUDIO:
+      body = <audio src={src} controls preload="none" className="w-64" data-testid="media-audio" />;
+      break;
+    default:
+      body = (
+        <a
+          href={mediaUrl(media.id, true)}
+          download
+          className="flex min-w-48 items-center gap-3 rounded-lg border bg-muted/50 p-3 hover:bg-muted"
+          data-testid="media-download"
+        >
+          <Icon className="size-6 shrink-0 text-muted-foreground" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium">{kindLabel(m.kind)}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {[media.mimetype, media.fileLength > 0n ? formatBytes(media.fileLength) : ""]
+                .filter(Boolean)
+                .join(" · ")}
+            </div>
+          </div>
+          <DownloadIcon className="size-4 text-muted-foreground" aria-label="Download" />
+        </a>
+      );
+  }
+  return (
+    <div className="space-y-1">
+      {body}
+      {m.text && <p className="break-words whitespace-pre-wrap">{m.text}</p>}
+    </div>
+  );
+}
+
 function MediaPlaceholder({ m, Icon }: { m: Message; Icon: LucideIcon }) {
   const media = m.media!;
+  if (media.state === MediaState.STORED) return <StoredMedia m={m} Icon={Icon} />;
   const state = mediaStateStyle(media.state);
   return (
     <div className="space-y-1">

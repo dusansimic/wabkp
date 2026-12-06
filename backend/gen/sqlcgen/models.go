@@ -8,6 +8,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AppAvatar struct {
+	AccountID int64
+	Jid       string
+	PictureID string
+	S3Key     string
+	CreatedAt pgtype.Timestamptz
+}
+
+type AppBackupJob struct {
+	ID             int64
+	ChatID         int64
+	Mode           string
+	ContentKinds   int16
+	FromTs         pgtype.Timestamptz
+	ToTs           pgtype.Timestamptz
+	FetchOlder     bool
+	IncludeAvatars bool
+	State          string
+	StateDetail    string
+	Paused         bool
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	LastRunAt      pgtype.Timestamptz
+}
+
 type AppChat struct {
 	ID               int64
 	AccountID        int64
@@ -48,22 +73,25 @@ type AppHistoryBlobChat struct {
 }
 
 type AppMedium struct {
-	ID           int64
-	AccountID    int64
-	FileSha256   []byte
-	Kind         int16
-	Mimetype     string
-	FileLength   int64
-	S3Key        string
-	State        string
-	Attempts     int32
-	LastError    string
-	DirectPath   string
-	MediaKey     []byte
-	EncSha256    []byte
-	SourceChatID pgtype.Int8
-	SourceWaID   string
-	UpdatedAt    pgtype.Timestamptz
+	ID            int64
+	AccountID     int64
+	FileSha256    []byte
+	Kind          int16
+	Mimetype      string
+	FileLength    int64
+	S3Key         string
+	State         string
+	Attempts      int32
+	LastError     string
+	DirectPath    string
+	MediaKey      []byte
+	EncSha256     []byte
+	SourceChatID  pgtype.Int8
+	SourceWaID    string
+	UpdatedAt     pgtype.Timestamptz
+	RetryCycles   int32
+	RetrySentAt   pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
 }
 
 type AppMessage struct {
