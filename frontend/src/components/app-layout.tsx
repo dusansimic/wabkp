@@ -1,12 +1,16 @@
-import { Outlet } from "react-router";
+import { Outlet, useLoaderData } from "react-router";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import type { fetchMe } from "@/lib/session";
+
+export type Me = NonNullable<Awaited<ReturnType<typeof fetchMe>>>;
 
 export function AppLayout() {
+  const me = useLoaderData<Me>();
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar username={me.user?.username ?? ""} />
       <SidebarInset>
         <header className="flex h-12 items-center gap-2 border-b px-4">
           <SidebarTrigger />

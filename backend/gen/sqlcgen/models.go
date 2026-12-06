@@ -3,3 +3,24 @@
 //   sqlc v1.31.1
 
 package sqlcgen
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type AppSession struct {
+	ID         []byte
+	UserID     int64
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	UserAgent  string
+	Ip         string
+}
+
+type AppUser struct {
+	ID           int64
+	Username     string
+	PasswordHash string
+	CreatedAt    pgtype.Timestamptz
+}

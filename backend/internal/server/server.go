@@ -12,6 +12,7 @@ import (
 
 	"github.com/dusansimic/wabkp/backend/gen/wabkp/v1/wabkpv1connect"
 	"github.com/dusansimic/wabkp/backend/internal/api"
+	"github.com/dusansimic/wabkp/backend/internal/auth"
 	"github.com/dusansimic/wabkp/backend/internal/web"
 )
 
@@ -24,14 +25,17 @@ type Pinger interface {
 type Deps struct {
 	DB Pinger
 	S3 Pinger
+	// Auth checks sessions. Required.
+	Auth *auth.Service
 }
 
 // New returns the root HTTP handler.
 func New(deps Deps) http.Handler {
 	mux := http.NewServeMux()
 
-	rpc := connect.NewServer()
+	rpc := connect.NewServer(deps.Auth.Interceptor())
 	wabkpv1connect.RegisterSystemServiceHandler(rpc, api.SystemService{})
+	wabkpv1connect.RegisterAuthServiceHandler(rpc, api.AuthService{Auth: deps.Auth})
 	connecthttp.Mount(mux, rpc)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -39,6 +43,9 @@ func New(deps Deps) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.HandleFunc("GET /readyz", readyz(deps))
+
+	// Plain routes under /files/ (exports, media) are added in later phases.
+	// Wrap each of them with deps.Auth.RequireSession.
 
 	mux.Handle("/", web.Handler())
 	return mux

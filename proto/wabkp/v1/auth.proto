@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package wabkp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// AuthService handles login, logout and the sessions of the owner.
+// All procedures except Login need a valid session cookie.
+service AuthService {
+  // Login checks the credentials and sets the session cookie.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Logout revokes the current session and clears the cookie.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // GetMe returns the user of the current session.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+  // ChangePassword sets a new password and revokes all other sessions.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // ListSessions lists the active sessions of the user.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // RevokeSession revokes one session by ID.
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  // RevokeOtherSessions revokes all sessions except the current one.
+  rpc RevokeOtherSessions(RevokeOtherSessionsRequest) returns (RevokeOtherSessionsResponse);
+}
+
+message User {
+  int64 id = 1;
+  string username = 2;
+  google.protobuf.Timestamp created_at = 3;
+}
+
+message Session {
+  // Opaque session ID (hex of the token hash). Not the cookie value.
+  string id = 1;
+  string user_agent = 2;
+  string ip = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp last_seen_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // True for the session that made this request.
+  bool current = 7;
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  User user = 1;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  User user = 1;
+  Session session = 2;
+}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {
+  // Number of other sessions that were revoked.
+  int64 revoked_sessions = 1;
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+message RevokeSessionRequest {
+  string id = 1;
+}
+
+message RevokeSessionResponse {}
+
+message RevokeOtherSessionsRequest {}
+
+message RevokeOtherSessionsResponse {
+  int64 revoked_sessions = 1;
+}

@@ -78,6 +78,9 @@ WABKP_S3_ACCESS_KEY_ID = "GKa7a18040201bc7fc0dd135f4"
 WABKP_S3_SECRET_ACCESS_KEY = "5ed853fc1de5243db41c395a5bcd5ab5a32c4de0c834156299518780e9fd3688"
 WABKP_HTTP_ADDR = "127.0.0.1:{{ env.BACKEND_PORT }}"
 WABKP_COOKIE_SECURE = "false"
+# Dev owner, created at first start when the users table is empty.
+WABKP_ADMIN_USERNAME = "admin"
+WABKP_ADMIN_PASSWORD = "wabkp-dev-password"
 WABKP_LOG_FORMAT = "text"
 WABKP_TMP_DIR = "{{ config_root }}/.tmp"
 

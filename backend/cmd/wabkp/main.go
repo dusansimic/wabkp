@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dusansimic/wabkp/backend/internal/auth"
 	"github.com/dusansimic/wabkp/backend/internal/config"
 	"github.com/dusansimic/wabkp/backend/internal/db"
 	"github.com/dusansimic/wabkp/backend/internal/server"
@@ -24,7 +25,10 @@ const usage = `usage: wabkp <command>
 commands:
   serve                     run the server (applies migrations first)
   migrate                   apply database migrations and exit
-  user set-password         set the owner password (not implemented yet)
+  user set-password --username NAME
+                            set the password of a user (creates the user if it
+                            does not exist). Reads the password from the
+                            terminal prompt or from stdin.
   version                   print the version
 `
 
@@ -47,7 +51,7 @@ func run(args []string) error {
 		return migrate()
 	case "user":
 		if len(args) > 1 && args[1] == "set-password" {
-			return errors.New("user set-password is not implemented yet")
+			return setPassword(args[2:])
 		}
 		fmt.Fprint(os.Stderr, usage)
 		return errors.New("unknown user command")
@@ -118,6 +122,24 @@ func serve() error {
 		return err
 	}
 
+	authSvc, err := auth.New(pool, auth.Options{
+		SessionTTL:   cfg.SessionTTL,
+		IdleTTL:      cfg.SessionIdleTTL,
+		CookieSecure: cfg.CookieSecure,
+		Log:          log,
+	})
+	if err != nil {
+		return err
+	}
+	created, err := authSvc.Bootstrap(ctx, cfg.AdminUsername, cfg.AdminPassword)
+	if err != nil {
+		return fmt.Errorf("bootstrap owner: %w", err)
+	}
+	if created {
+		log.Info("owner created from environment", "username", cfg.AdminUsername)
+	}
+	go authSvc.RunCleanup(ctx, time.Hour)
+
 	store := storage.New(cfg)
 	if err := store.Ping(ctx); err != nil {
 		// Not fatal: /readyz reports the problem and storage may come up later.
@@ -126,7 +148,7 @@ func serve() error {
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           server.New(server.Deps{DB: pool, S3: store}),
+		Handler:           server.New(server.Deps{DB: pool, S3: store, Auth: authSvc}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
