@@ -1,0 +1,70 @@
+// Package server builds the HTTP server: Connect API, health probes and the SPA.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	connect "connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
+	"github.com/dusansimic/wabkp/backend/gen/wabkp/v1/wabkpv1connect"
+	"github.com/dusansimic/wabkp/backend/internal/api"
+	"github.com/dusansimic/wabkp/backend/internal/web"
+)
+
+// Pinger checks one dependency.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// Deps are the dependencies checked by /readyz.
+type Deps struct {
+	DB Pinger
+	S3 Pinger
+}
+
+// New returns the root HTTP handler.
+func New(deps Deps) http.Handler {
+	mux := http.NewServeMux()
+
+	rpc := connect.NewServer()
+	wabkpv1connect.RegisterSystemServiceHandler(rpc, api.SystemService{})
+	connecthttp.Mount(mux, rpc)
+
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.HandleFunc("GET /readyz", readyz(deps))
+
+	mux.Handle("/", web.Handler())
+	return mux
+}
+
+func readyz(deps Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+
+		checks := map[string]string{}
+		ok := true
+		for name, p := range map[string]Pinger{"database": deps.DB, "storage": deps.S3} {
+			if err := p.Ping(ctx); err != nil {
+				checks[name] = err.Error()
+				ok = false
+			} else {
+				checks[name] = "ok"
+			}
+		}
+		status := http.StatusOK
+		if !ok {
+			status = http.StatusServiceUnavailable
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok, "checks": checks})
+	}
+}

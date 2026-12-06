@@ -1,0 +1,24 @@
+# Backend tasks. Tools and daemons come from the root mise.toml.
+[tasks.migrate]
+description = "Apply database migrations to the dev database"
+run = "go run ./cmd/wabkp migrate"
+
+[tasks."migrate:new"]
+description = "Create a new SQL migration: mise run //backend:migrate:new -- <name>"
+run = "goose -dir db/migrations create {{arg(name='name')}} sql"
+
+[tasks.sqlc]
+description = "Generate Go code from SQL queries"
+run = "sqlc generate"
+
+[tasks.test]
+description = "Run Go tests (needs the Postgres daemon for integration tests)"
+run = "go test ./..."
+
+[tasks.lint]
+description = "golangci-lint + go vet"
+run = ["golangci-lint run", "go vet ./..."]
+
+[tasks.fmt]
+description = "gofmt + goimports through golangci-lint"
+run = "golangci-lint fmt"

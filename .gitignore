@@ -1,0 +1,24 @@
+# Build output
+/backend/bin/
+/frontend/dist/
+/backend/internal/web/dist/*
+!/backend/internal/web/dist/.gitkeep
+/.tmp/
+
+# Dependencies
+node_modules/
+
+# Local overrides and env
+mise.local.toml
+.env
+.env.*
+!.env.example
+
+# Editors, OS
+.idea/
+.vscode/
+.DS_Store
+*.log
+
+# Local daemon data (mise keeps it in its state dir by default)
+/.data/

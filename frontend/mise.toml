@@ -1,0 +1,22 @@
+# Frontend tasks. Tools come from the root mise.toml.
+[tasks.install]
+description = "Install frontend packages"
+run = "pnpm install"
+
+[tasks.build]
+description = "Build frontend into dist/"
+run = "pnpm build"
+
+[tasks.lint]
+description = "ESLint + Prettier check + typecheck"
+run = ["pnpm lint", "pnpm format:check", "pnpm typecheck"]
+
+[tasks.typecheck]
+run = "pnpm typecheck"
+
+[tasks.fmt]
+run = "pnpm format"
+
+[tasks.test]
+description = "Run frontend tests"
+run = "pnpm test"

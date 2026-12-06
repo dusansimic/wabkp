@@ -1,0 +1,11 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations
+    queries: db/queries
+    gen:
+      go:
+        package: sqlcgen
+        out: gen/sqlcgen
+        sql_package: pgx/v5
+        # App tables live in the "app" schema. Migrations use "app." prefixes.

@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package wabkp.v1;
+
+// SystemService gives general information about the running server.
+service SystemService {
+  // GetVersion returns the server build version.
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse);
+}
+
+message GetVersionRequest {}
+
+message GetVersionResponse {
+  // Application version, for example "0.1.0" or "dev".
+  string version = 1;
+  // Git commit of the build, or "unknown".
+  string commit = 2;
+  // Go runtime version.
+  string go_version = 3;
+}

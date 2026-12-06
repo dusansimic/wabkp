@@ -1,0 +1,132 @@
+# Root mise config for the wabkp monorepo.
+monorepo_root = true
+
+[monorepo]
+config_roots = ["backend", "frontend"]
+
+[settings]
+experimental = true
+lockfile = true
+
+[tools]
+go = "1.27.4"
+node = "26.14.0"
+pnpm = "12.26.0"
+buf = "1.76.0"
+sqlc = "1.31.1"
+"aqua:pressly/goose" = "3.30.2"
+golangci-lint = "2.15.0"
+"aqua:protocolbuffers/protobuf-go/protoc-gen-go" = "1.36.12"
+"go:connectrpc.com/connect/v2/cmd/protoc-gen-connect-go" = "2.0.2"
+watchexec = "latest"
+pitchfork = "latest"
+
+# ---------------------------------------------------------------------------
+# Dev daemons. Each linked git worktree gets its own slot (1..511). Host port =
+# base + slot. The primary checkout uses the base port. Bases are 512+ apart.
+# ---------------------------------------------------------------------------
+[daemons.postgres]
+image = "postgres:19.0"
+port = { auto = true, base = 20000 }
+container_port = 5432
+proxy = false
+env = { POSTGRES_USER = "wabkp", POSTGRES_PASSWORD = "wabkp", POSTGRES_DB = "wabkp" }
+data_mount = "/var/lib/postgresql"
+ready_cmd = "{{ runtime }} exec {{ container }} pg_isready -U wabkp -d wabkp"
+
+[daemons.garage]
+image = "dxflrs/garage:v2.6.0"
+command = ["/garage", "server", "--single-node", "--default-bucket"]
+port = { auto = true, base = 20600 }
+container_port = 3900
+ports.admin = { container = 3903, auto = true, base = 21200 }
+proxy = false
+volumes = ["./deploy/dev/garage.toml:/etc/garage.toml:ro"]
+data_mount = "/var/lib/garage"
+env = { GARAGE_RPC_SECRET = "060027a59883a889cc6b60af25233e950c33fe77ae2daceacc44ff66113f638e", GARAGE_ADMIN_TOKEN = "dev", GARAGE_DEFAULT_ACCESS_KEY = "GKa7a18040201bc7fc0dd135f4", GARAGE_DEFAULT_SECRET_KEY = "5ed853fc1de5243db41c395a5bcd5ab5a32c4de0c834156299518780e9fd3688", GARAGE_DEFAULT_BUCKET = "wabkp" }
+ready_cmd = "{{ runtime }} exec {{ container }} /garage status"
+
+# Process daemons: backend (rebuild + restart on change) and Vite.
+# "port = { auto = true }" gives each worktree its own port. mise exports
+# BACKEND_PORT and WEB_PORT for tasks, [env] templates and the daemons.
+[daemons.backend]
+run = "cd backend && exec watchexec --restart --watch . --exts go,sql --shell=bash -- 'go build -o bin/wabkp ./cmd/wabkp && exec bin/wabkp serve'"
+port = { auto = true, base = 21800 }
+proxy = false
+depends = ["postgres", "garage"]
+ready_cmd = { run = "curl -fsS http://127.0.0.1:$BACKEND_PORT/readyz", timeout = "2m" }
+
+[daemons.web]
+run = "cd frontend && exec pnpm exec vite --host 127.0.0.1 --port $WEB_PORT --strictPort"
+init = "(cd frontend && pnpm install --frozen-lockfile)"
+port = { auto = true, base = 22400 }
+proxy = false
+depends = ["backend"]
+ready_cmd = { run = "curl -fsS http://127.0.0.1:$WEB_PORT/", timeout = "2m" }
+
+[daemon_groups]
+# Only the services. Use this for tests and for running the backend by hand.
+default = ["postgres", "garage"]
+dev = ["default", "backend", "web"]
+
+[env]
+WABKP_DATABASE_URL = "postgres://wabkp:wabkp@127.0.0.1:{{ env.POSTGRES_PORT }}/wabkp?sslmode=disable"
+WABKP_S3_ENDPOINT = "http://127.0.0.1:{{ env.GARAGE_PORT }}"
+WABKP_S3_REGION = "garage"
+WABKP_S3_BUCKET = "wabkp"
+WABKP_S3_ACCESS_KEY_ID = "GKa7a18040201bc7fc0dd135f4"
+WABKP_S3_SECRET_ACCESS_KEY = "5ed853fc1de5243db41c395a5bcd5ab5a32c4de0c834156299518780e9fd3688"
+WABKP_HTTP_ADDR = "127.0.0.1:{{ env.BACKEND_PORT }}"
+WABKP_COOKIE_SECURE = "false"
+WABKP_LOG_FORMAT = "text"
+WABKP_TMP_DIR = "{{ config_root }}/.tmp"
+
+# ---------------------------------------------------------------------------
+# Tasks. Sub-project tasks are in backend/mise.toml and frontend/mise.toml
+# (run them as //backend:<task> and //frontend:<task>).
+# ---------------------------------------------------------------------------
+[tasks.gen]
+description = "Generate code: buf (Go + TS) and sqlc"
+depends = ["//frontend:install"]
+run = [
+  "cd proto && buf generate",
+  "cd backend && sqlc generate",
+]
+
+[tasks.dev]
+description = "Start Postgres, Garage, backend and Vite. Stops them on Ctrl-C."
+daemons = ["postgres", "garage", "backend", "web"]
+run = '''
+trap 'mise daemons stop --all' EXIT
+echo "Open http://127.0.0.1:$WEB_PORT  (backend :$BACKEND_PORT, postgres :$POSTGRES_PORT, garage s3 :$GARAGE_PORT)"
+mise daemons logs backend web --follow
+'''
+
+[tasks.lint]
+description = "Lint everything: buf, golangci-lint, eslint, prettier, tsc"
+depends = ["//backend:lint", "//frontend:lint", "lint:proto"]
+
+[tasks."lint:proto"]
+description = "buf lint + format check"
+run = ["cd proto && buf lint", "cd proto && buf format --diff --exit-code"]
+
+[tasks.test]
+description = "Run all tests. Integration tests use the Postgres and Garage daemons."
+daemons = ["postgres", "garage"]
+depends = ["//backend:test", "//frontend:test"]
+
+[tasks.build]
+description = "Build the frontend, embed it, and build bin/wabkp"
+run = [
+  "mise run //frontend:build",
+  "rm -rf backend/internal/web/dist && mkdir -p backend/internal/web/dist && cp -r frontend/dist/. backend/internal/web/dist/ && touch backend/internal/web/dist/.gitkeep",
+  "cd backend && go build -trimpath -ldflags=\"-s -w -X github.com/dusansimic/wabkp/backend/internal/version.Version=$(git describe --tags --always --dirty 2>/dev/null || echo dev) -X github.com/dusansimic/wabkp/backend/internal/version.Commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)\" -o bin/wabkp ./cmd/wabkp",
+]
+
+[tasks.fmt]
+description = "Format everything"
+run = [
+  "cd proto && buf format -w",
+  "mise run //backend:fmt",
+  "mise run //frontend:fmt",
+]
