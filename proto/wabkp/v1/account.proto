@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+package wabkp.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// AccountService manages the linked WhatsApp accounts.
+service AccountService {
+  // ListAccounts returns all linked accounts.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  // GetAccount returns one account.
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  // StartPairing starts to link a new account. The server sends the QR codes
+  // and the final result on the stream. Close the stream to cancel. Only one
+  // pairing can run at a time (FailedPrecondition otherwise).
+  rpc StartPairing(StartPairingRequest) returns (stream StartPairingResponse);
+  // RequestPairCode asks for a pair code (link with phone number) for a
+  // pairing that is already running. The code is also sent on the stream.
+  rpc RequestPairCode(RequestPairCodeRequest) returns (RequestPairCodeResponse);
+  // Reconnect connects a disconnected account again.
+  rpc Reconnect(ReconnectRequest) returns (ReconnectResponse);
+  // Unlink removes this device from the phone. All backed up data stays.
+  rpc Unlink(UnlinkRequest) returns (UnlinkResponse);
+  // DeleteAccount removes the account and its device keys.
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+}
+
+enum AccountStatus {
+  ACCOUNT_STATUS_UNSPECIFIED = 0;
+  // Pairing finished, the connection is not up yet.
+  ACCOUNT_STATUS_PAIRING = 1;
+  ACCOUNT_STATUS_CONNECTED = 2;
+  ACCOUNT_STATUS_DISCONNECTED = 3;
+  // The phone removed this device (or the owner unlinked it). Data is kept.
+  ACCOUNT_STATUS_UNLINKED = 4;
+  // WhatsApp banned the account for some time (see banned_until).
+  ACCOUNT_STATUS_BANNED = 5;
+}
+
+message Account {
+  int64 id = 1;
+  string jid = 2;
+  string lid = 3;
+  string push_name = 4;
+  AccountStatus status = 5;
+  // Human-readable detail for the status. The value "client_outdated" means
+  // that WhatsApp rejects this version of wabkp and an update is needed.
+  string status_detail = 6;
+  // History sync progress, 0 to 100.
+  int32 history_progress = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp last_connected_at = 9;
+  // Set when status is BANNED and the end of the ban is known.
+  google.protobuf.Timestamp banned_until = 10;
+}
+
+message ListAccountsRequest {}
+
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+}
+
+message GetAccountRequest {
+  int64 id = 1;
+}
+
+message GetAccountResponse {
+  Account account = 1;
+}
+
+message StartPairingRequest {}
+
+message StartPairingResponse {
+  oneof event {
+    PairingStarted started = 1;
+    QrCode qr_code = 2;
+    PairCode pair_code = 3;
+    Paired paired = 4;
+    PairingExpired expired = 5;
+    PairingUnsupported unsupported = 6;
+    PairingError error = 7;
+  }
+}
+
+// PairingStarted is always the first message. It carries the ID for RequestPairCode.
+message PairingStarted {
+  string pairing_id = 1;
+}
+
+message QrCode {
+  // The text to render as a QR code.
+  string code = 1;
+  // The code is valid for this time. A new code follows after that.
+  int32 expires_in_seconds = 2;
+}
+
+message PairCode {
+  // The code in the form ABCD-EFGH.
+  string code = 1;
+}
+
+message Paired {
+  Account account = 1;
+}
+
+// PairingExpired means all QR codes ran out. Start a new pairing.
+message PairingExpired {}
+
+// PairingUnsupported means WhatsApp asked for something wabkp cannot do (for
+// example a passkey).
+message PairingUnsupported {
+  string reason = 1;
+}
+
+message PairingError {
+  string message = 1;
+}
+
+message RequestPairCodeRequest {
+  string pairing_id = 1;
+  // Phone number with country code. Spaces, dashes and "+" are allowed.
+  string phone = 2;
+}
+
+message RequestPairCodeResponse {
+  string code = 1;
+}
+
+message ReconnectRequest {
+  int64 id = 1;
+}
+
+message ReconnectResponse {
+  Account account = 1;
+}
+
+message UnlinkRequest {
+  int64 id = 1;
+}
+
+message UnlinkResponse {
+  Account account = 1;
+}
+
+message DeleteAccountRequest {
+  int64 id = 1;
+  // Also delete all backed up data of this account. Data deletion is added
+  // in later phases. Now it has no effect besides the account and its keys.
+  bool delete_data = 2;
+}
+
+message DeleteAccountResponse {}

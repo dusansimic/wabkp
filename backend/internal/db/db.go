@@ -86,6 +86,25 @@ func AcquireLock(ctx context.Context, url string) (*Lock, error) {
 	return &Lock{conn: conn}, nil
 }
 
+// Held reports whether this process still holds the lock. It asks the server,
+// so it also notices a lost connection.
+func (l *Lock) Held(ctx context.Context) bool {
+	if l == nil || l.conn == nil {
+		return false
+	}
+	var held bool
+	// An advisory lock with a bigint key is stored as classid (high 32 bits),
+	// objid (low 32 bits) and objsubid 1.
+	err := l.conn.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_locks
+			WHERE locktype = 'advisory' AND granted AND objsubid = 1
+			  AND pid = pg_backend_pid()
+			  AND classid::bigint = $1 AND objid::bigint = $2)`,
+		lockKey>>32, lockKey&0xffffffff).Scan(&held)
+	return err == nil && held
+}
+
 // Release closes the lock connection. This frees the lock.
 func (l *Lock) Release(ctx context.Context) {
 	if l.conn == nil {

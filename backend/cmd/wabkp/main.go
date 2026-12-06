@@ -18,6 +18,7 @@ import (
 	"github.com/dusansimic/wabkp/backend/internal/server"
 	"github.com/dusansimic/wabkp/backend/internal/storage"
 	"github.com/dusansimic/wabkp/backend/internal/version"
+	"github.com/dusansimic/wabkp/backend/internal/wa"
 )
 
 const usage = `usage: wabkp <command>
@@ -140,6 +141,31 @@ func serve() error {
 	}
 	go authSvc.RunCleanup(ctx, time.Hour)
 
+	// WhatsApp. The advisory lock above is held, so no other process uses the
+	// device keys. The manager checks this again before it connects.
+	wa.ConfigureDevice(cfg.DeviceName)
+	waDSN, err := cfg.WhatsmeowDatabaseURL()
+	if err != nil {
+		return err
+	}
+	waStore, err := wa.OpenStore(ctx, waDSN, log)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = waStore.Close() }()
+	accounts := wa.NewPGAccountStore(pool)
+	waManager := wa.NewManager(wa.Options{
+		Log:       log,
+		Accounts:  accounts,
+		Devices:   waStore,
+		NewClient: wa.NewWhatsmeowClientFactory(log),
+		Guard:     lock,
+	})
+	if err := waManager.Start(ctx); err != nil {
+		return fmt.Errorf("start whatsapp manager: %w", err)
+	}
+	defer waManager.Close()
+
 	store := storage.New(cfg)
 	if err := store.Ping(ctx); err != nil {
 		// Not fatal: /readyz reports the problem and storage may come up later.
@@ -148,7 +174,7 @@ func serve() error {
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           server.New(server.Deps{DB: pool, S3: store, Auth: authSvc}),
+		Handler:           server.New(server.Deps{DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts, Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -165,6 +191,9 @@ func serve() error {
 	}
 
 	log.Info("shutting down")
+	// Close the WhatsApp clients first. This ends running pairing streams, so
+	// the HTTP server does not wait for them.
+	waManager.Close()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {

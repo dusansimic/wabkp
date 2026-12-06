@@ -3,6 +3,8 @@ import { AppLayout } from "@/components/app-layout";
 import { loginPath, safeNext } from "@/lib/auth";
 import { queryClient, setUnauthenticatedHandler } from "@/lib/rpc";
 import { fetchMe } from "@/lib/session";
+import { Accounts } from "@/routes/accounts";
+import { LinkAccount } from "@/routes/link-account";
 import { Login } from "@/routes/login";
 import { Overview } from "@/routes/overview";
 import { Placeholder } from "@/routes/placeholder";
@@ -34,7 +36,9 @@ export const router = createBrowserRouter([
     },
     children: [
       { index: true, element: <Overview /> },
-      { path: "accounts", element: <Placeholder title="Accounts" phase="P2" /> },
+      { path: "accounts", element: <Accounts /> },
+      { path: "accounts/new", element: <LinkAccount /> },
+      { path: "accounts/:id/chats", element: <Placeholder title="Chats" phase="P3" /> },
       { path: "jobs", element: <Placeholder title="Jobs" phase="P5" /> },
       { path: "exports", element: <Placeholder title="Exports" phase="P6" /> },
       { path: "settings", element: <Settings /> },

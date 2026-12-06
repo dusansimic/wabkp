@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dusansimic/wabkp/backend/internal/auth"
+	"github.com/dusansimic/wabkp/backend/internal/wa/watest"
 )
 
 type fakePinger struct{ err error }
@@ -23,7 +25,7 @@ func newServer(db, s3 Pinger) http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	return New(Deps{DB: db, S3: s3, Auth: a})
+	return New(Deps{DB: db, S3: s3, Auth: a, Accounts: watest.NewAccounts(), Log: slog.New(slog.DiscardHandler)})
 }
 
 func do(h http.Handler, method, path, body string) *httptest.ResponseRecorder {

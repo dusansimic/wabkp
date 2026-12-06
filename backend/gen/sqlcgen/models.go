@@ -24,3 +24,16 @@ type AppUser struct {
 	PasswordHash string
 	CreatedAt    pgtype.Timestamptz
 }
+
+type AppWaAccount struct {
+	ID              int64
+	Jid             string
+	Lid             string
+	PushName        string
+	Status          string
+	StatusDetail    string
+	HistoryProgress int32
+	BannedUntil     pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+	LastConnectedAt pgtype.Timestamptz
+}

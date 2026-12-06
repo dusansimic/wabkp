@@ -76,10 +76,16 @@ func TestAdvisoryLockIsExclusive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !first.Held(ctx) {
+		t.Fatal("lock is not reported as held")
+	}
 	if _, err := AcquireLock(ctx, url); !errors.Is(err, ErrLocked) {
 		t.Fatalf("want ErrLocked, got %v", err)
 	}
 	first.Release(ctx)
+	if first.Held(ctx) {
+		t.Fatal("released lock is reported as held")
+	}
 
 	second, err := AcquireLock(ctx, url)
 	if err != nil {
