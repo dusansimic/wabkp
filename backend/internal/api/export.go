@@ -118,6 +118,11 @@ func (s ExportService) CreateExport(ctx context.Context, req *wabkpv1.CreateExpo
 		return nil, connect.NewError(connect.CodeInvalidArgument, "the end of the range is before its start")
 	}
 
+	loc, err := export.LoadZone(req.GetTimeZone())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+
 	chats, err := s.Queries.ListChatsByIDs(ctx, ids)
 	if err != nil {
 		return nil, internalErr(err)
@@ -125,7 +130,7 @@ func (s ExportService) CreateExport(ctx context.Context, req *wabkpv1.CreateExpo
 	if len(chats) != len(ids) {
 		return nil, connect.NewError(connect.CodeNotFound, "a chat does not exist")
 	}
-	row, err := s.Exports.Create(ctx, export.CreateParams{ChatIDs: ids, Formats: formats, ContentKinds: mask, From: from, To: to})
+	row, err := s.Exports.Create(ctx, export.CreateParams{ChatIDs: ids, Formats: formats, ContentKinds: mask, From: from, To: to, TimeZone: loc.String()})
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -219,6 +224,7 @@ func exportToProto(r sqlcgen.AppExport, names map[int64]string) *wabkpv1.Export 
 		MessagesWritten: r.MessagesWritten,
 		MediaWritten:    r.MediaWritten,
 		CreatedAt:       timestamppb.New(r.CreatedAt.Time),
+		TimeZone:        r.TimeZone,
 	}
 	for _, id := range r.ChatIds {
 		out.Chats = append(out.Chats, &wabkpv1.ExportChat{Id: id, Name: names[id]})

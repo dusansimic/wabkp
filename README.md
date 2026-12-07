@@ -2,18 +2,105 @@
 
 wabkp is a self-hosted WhatsApp backup app. It links to your WhatsApp account as a companion device (like WhatsApp Web). You choose chats and content types. The app archives messages (compressed) and media to S3 storage. You download each backup as a ZIP file (HTML viewer, JSON, WhatsApp-style TXT).
 
-Status: early development. Phase P0 (scaffold) is done: the toolchain, the dev environment, and an empty app shell.
+Stack: Go backend (single binary, web app embedded), React 19 SPA, ConnectRPC with protobuf, Postgres, S3 (Garage in the default deployment).
 
-Stack: Go backend (single binary, SPA embedded), React 19 SPA, ConnectRPC with protobuf, Postgres, S3 (Garage in development).
+## Features
+
+- Link one or more WhatsApp accounts with a QR code or a pairing code.
+- Backup jobs per chat: a snapshot (one time) or continuous (new messages and media are saved while the app runs). Choose the content kinds (text, images, video, voice notes, audio, documents, stickers, profile pictures) and a date range.
+- Older history: the app asks the phone for more history, with a slow and global rate limit.
+- Messages are compressed (zstd, with a dictionary for each account) into one object per chat segment. Media files are stored once (de-duplicated by hash).
+- Exports: a ZIP file with an HTML viewer (works offline, no JavaScript), JSON and TXT (the WhatsApp text format). Edits, deletions and reactions are merged. Times use the time zone of your browser.
+- Single owner, session login (sessions are rows in the database, you can end them), rate limit for login.
+- Account banners: the app warns you when WhatsApp rejects the client version, when an account is banned, or when the phone unlinked the device.
+- Graceful stop: running tasks finish (up to a time limit), then the WhatsApp clients disconnect.
+
+## Read this first: risks
+
+- **This is an unofficial client.** It uses [whatsmeow](https://github.com/tulir/whatsmeow), a reverse-engineered implementation of the WhatsApp Web protocol. WhatsApp can ban an account that uses an unofficial client. wabkp only reads (it never sends messages), and it limits history requests, media retries and profile picture downloads. The risk is lower than for a bot, but **it is not zero. You use it at your own risk.** Do not use an account that you cannot lose.
+- **The data is very sensitive.** The archive has your private chats and media. Media files are not encrypted by wabkp at rest (the segment header has a flag for it, but it is not implemented). Protect the database, the S3 bucket and the server. Never make the bucket public.
+- **A TLS reverse proxy is required.** The app speaks plain HTTP. Put it behind a proxy with HTTPS (Caddy, nginx, Traefik) and keep `WABKP_COOKIE_SECURE=true`. Set `WABKP_TRUSTED_PROXIES` to the address of the proxy, so the login rate limit sees the real client IP.
+- **Back up the Postgres volume.** Postgres holds the WhatsApp device keys. If you lose them, you must link the account again (the archived data in S3 and the index stay). Back up the S3 bucket too: the segments and media are only there.
+- **Link the phone again after 14 days offline.** WhatsApp unlinks a companion device when the phone is offline for a long time. Keep the app running. The banner shows an unlinked account.
+- Only one instance may run for a database. The app takes a Postgres advisory lock at start.
+
+## Deploy with Docker Compose
+
+```sh
+cd deploy/compose
+cp .env.example .env     # fill in every empty value (the file has the commands)
+docker compose up -d --build
+```
+
+This starts the app, Postgres and Garage (S3). The Garage key and bucket are created at the first start. See [deploy/compose/README.md](deploy/compose/README.md) for the TLS proxy, backups and external S3.
+
+## Update
+
+Update the app:
+
+```sh
+git pull
+cd deploy/compose
+docker compose up -d --build
+```
+
+The app applies the database migrations at start.
+
+### Update whatsmeow
+
+WhatsApp changes its protocol and rejects old clients. whatsmeow follows these changes on its `main` branch. **Update whatsmeow every few weeks**, and at once when the app shows the "Update wabkp" banner:
+
+```sh
+cd backend
+go get go.mau.fi/whatsmeow@main
+go mod tidy
+cd .. && mise run test
+```
+
+Then rebuild the image. The banner means that WhatsApp answered with `ClientOutdated`: the version of whatsmeow in your build is too old, and the account cannot connect until you update. Accounts of this app stay linked. Reconnect after the update. The app pins whatsmeow to a pseudo-version in `backend/go.mod`, so builds are repeatable.
+
+## Configuration
+
+All settings are environment variables. For each `WABKP_X` you can set `WABKP_X_FILE` instead. The app then reads the value from that file (Docker and Kubernetes secrets).
+
+| Variable                         | Default      | Description                                                                                                    |
+| -------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `WABKP_HTTP_ADDR`                | `:8080`      | Address of the HTTP server.                                                                                    |
+| `WABKP_DATABASE_URL`             | required     | Postgres URL, for example `postgres://user:pass@host:5432/wabkp?sslmode=disable`.                              |
+| `WABKP_S3_ENDPOINT`              | required     | URL of the S3 API.                                                                                             |
+| `WABKP_S3_REGION`                | `garage`     | S3 region.                                                                                                     |
+| `WABKP_S3_BUCKET`                | `wabkp`      | S3 bucket. It must exist.                                                                                      |
+| `WABKP_S3_ACCESS_KEY_ID`         | required     | S3 access key ID.                                                                                              |
+| `WABKP_S3_SECRET_ACCESS_KEY`     | required     | S3 secret key.                                                                                                 |
+| `WABKP_S3_PATH_STYLE`            | `true`       | Use path-style S3 URLs (needed for Garage and MinIO).                                                          |
+| `WABKP_ADMIN_USERNAME`           | empty        | Owner name. The owner is created at start when there are no users. Set together with the password.             |
+| `WABKP_ADMIN_PASSWORD`           | empty        | Owner password (first start only).                                                                             |
+| `WABKP_COOKIE_SECURE`            | `true`       | Secure flag of the session cookie. Set `false` only without HTTPS (local tests).                               |
+| `WABKP_TRUSTED_PROXIES`          | empty        | Comma separated IPs or CIDR ranges of reverse proxies. Their `X-Forwarded-For` is used for the client IP.      |
+| `WABKP_SESSION_TTL`              | `720h`       | Absolute lifetime of a session.                                                                                |
+| `WABKP_SESSION_IDLE_TTL`         | `168h`       | A session ends after this time without use.                                                                    |
+| `WABKP_DEVICE_NAME`              | `wabkp`      | Device name that the phone shows in "Linked devices".                                                          |
+| `WABKP_MEDIA_CONCURRENCY`        | `3`          | Number of parallel media downloads.                                                                            |
+| `WABKP_HISTORY_REQUEST_INTERVAL` | `15s`        | Minimum time between two history requests to the phone (global).                                               |
+| `WABKP_INBOX_RETENTION`          | `0`          | How long raw history blobs stay in S3 after import. `0` keeps them.                                            |
+| `WABKP_EXPORT_TTL`               | `168h`       | Exports are deleted after this time. `0` keeps them.                                                           |
+| `WABKP_TMP_DIR`                  | `/tmp/wabkp` | Scratch directory for media downloads. Must be writable.                                                       |
+| `WABKP_SHUTDOWN_TIMEOUT`         | `30s`        | Time budget of a stop: requests and running tasks. Then tasks are interrupted and run again at the next start. |
+| `WABKP_MEMORY_LIMIT_MIB`         | `200`        | Soft memory limit of the Go runtime (MiB). `0` turns it off. `GOMEMLIMIT` wins if set.                         |
+| `WABKP_LOG_LEVEL`                | `info`       | `debug`, `info`, `warn` or `error`.                                                                            |
+| `WABKP_LOG_FORMAT`               | `json`       | `json` or `text`.                                                                                              |
+
+Commands of the binary: `wabkp serve`, `wabkp migrate`, `wabkp user set-password --username NAME` (password from the terminal or stdin), `wabkp healthcheck`, `wabkp version`.
 
 ## Repository layout
 
-| Path        | Content                                               |
-| ----------- | ----------------------------------------------------- |
-| `proto/`    | Protobuf contracts and buf config                     |
-| `backend/`  | Go module `github.com/dusansimic/wabkp/backend`       |
-| `frontend/` | Vite + React + TypeScript app (shadcn/ui, Tailwind 4) |
-| `deploy/`   | Deployment files (`deploy/dev/garage.toml` for dev)   |
+| Path         | Content                                                         |
+| ------------ | --------------------------------------------------------------- |
+| `proto/`     | Protobuf contracts and buf config                               |
+| `backend/`   | Go module `github.com/dusansimic/wabkp/backend`                 |
+| `frontend/`  | Vite + React + TypeScript app (shadcn/ui, Tailwind 4)           |
+| `deploy/`    | `deploy/compose` (deployment), `deploy/dev` (dev Garage config) |
+| `Dockerfile` | Image build (web app, Go binary, distroless runtime)            |
 
 Generated code (buf, sqlc) is committed: `backend/gen`, `frontend/src/gen`.
 
@@ -27,18 +114,20 @@ mise install
 mise run dev      # Postgres, Garage, backend, Vite. Ctrl-C stops all of them.
 ```
 
-`mise run dev` prints the URL of the app. The Vite dev server proxies `/wabkp.v1.*` and `/files` to the backend.
+`mise run dev` prints the URL of the app. Log in with `admin` / `wabkp-dev-password` (dev values in `mise.toml`). The Vite dev server proxies `/wabkp.v1.*` and `/files` to the backend. Linking a real WhatsApp account needs a phone. Use a test account.
 
 Other tasks:
 
-| Task                                     | What it does                                            |
-| ---------------------------------------- | ------------------------------------------------------- |
-| `mise run gen`                           | `buf generate` and `sqlc generate`                      |
-| `mise run lint`                          | buf, golangci-lint, go vet, ESLint, Prettier, tsc       |
-| `mise run test`                          | Go and frontend tests. Starts Postgres and Garage       |
-| `mise run build`                         | Build the frontend, embed it, build `backend/bin/wabkp` |
-| `mise run fmt`                           | Format all code                                         |
-| `mise run //backend:migrate:new -- name` | New SQL migration                                       |
+| Task                                     | What it does                                             |
+| ---------------------------------------- | -------------------------------------------------------- |
+| `mise run gen`                           | `buf generate` and `sqlc generate`                       |
+| `mise run lint`                          | buf, golangci-lint, go vet, ESLint, Prettier, tsc        |
+| `mise run test`                          | Go and frontend tests. Starts Postgres and Garage        |
+| `mise run build`                         | Build the frontend, embed it, build `backend/bin/wabkp`  |
+| `mise run fmt`                           | Format all code                                          |
+| `mise run bench:archive`                 | Compression ratio and seal speed (uses at most 10 cores) |
+| `docker build -t wabkp .`                | Build the image (see `Dockerfile` for the build args)    |
+| `mise run //backend:migrate:new -- name` | New SQL migration                                        |
 
 `mise run test` also works while `mise run dev` runs. The database tests create their own temporary database.
 

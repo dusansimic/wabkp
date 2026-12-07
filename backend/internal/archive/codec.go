@@ -13,8 +13,10 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/klauspost/compress/zstd"
 	"google.golang.org/protobuf/proto"
@@ -37,6 +39,13 @@ const (
 	FlagDict = 1 << 0
 	// FlagEncrypted is reserved for encryption at rest. It is not used yet.
 	FlagEncrypted = 1 << 1
+
+	// encoderWindow is the zstd window of the encoder. A segment has at most
+	// 4 MiB of records, so a bigger window only costs memory.
+	encoderWindow = 4 << 20
+	// encoderIdleTTL is the time after which unused encoders are released.
+	// An encoder of a high level holds about 20 MiB.
+	encoderIdleTTL = 30 * time.Second
 
 	// maxDecodedSize bounds the decoded size of one segment. A segment has at
 	// most 4 MiB of records, but a single record can be bigger.
@@ -93,13 +102,18 @@ type dictInfo struct {
 }
 
 // Codec encodes and decodes segment files. It is safe for concurrent use.
-// Encoders and the decoder are shared (pooled) between calls.
+// The decoder is shared between calls. Encoders are created when needed (one
+// per call; one idle encoder is kept for the next call) and the idle one is
+// closed after encoderIdleTTL, so an idle server does not hold their memory.
 type Codec struct {
-	mu       sync.Mutex // guards dicts, encoders and decoder rebuilds
-	dicts    map[uint32]dictInfo
-	encoders map[uint32]*zstd.Encoder
-	dec      atomic.Pointer[decoderSet]
-	level    zstd.EncoderLevel
+	mu      sync.Mutex // guards dicts, spare, inUse, idle and decoder rebuilds
+	dicts   map[uint32]dictInfo
+	spare   *pooledEncoder // the idle encoder, if any
+	inUse   int
+	idle    *time.Timer
+	idleTTL time.Duration
+	dec     atomic.Pointer[decoderSet]
+	level   zstd.EncoderLevel
 }
 
 type decoderSet struct {
@@ -107,13 +121,17 @@ type decoderSet struct {
 	dicts map[uint32]dictInfo
 }
 
+// DefaultLevel is the compression level of segments. SpeedBetterCompression
+// gives a ratio within 2 % of the best level with much less memory and time.
+const DefaultLevel = zstd.SpeedBetterCompression
+
 // NewCodec returns a codec with no dictionaries. Segments are compressed with
-// zstd SpeedBestCompression.
-func NewCodec() (*Codec, error) { return NewCodecLevel(zstd.SpeedBestCompression) }
+// DefaultLevel.
+func NewCodec() (*Codec, error) { return NewCodecLevel(DefaultLevel) }
 
 // NewCodecLevel is NewCodec with another compression level (benchmarks).
 func NewCodecLevel(level zstd.EncoderLevel) (*Codec, error) {
-	c := &Codec{dicts: map[uint32]dictInfo{}, encoders: map[uint32]*zstd.Encoder{}, level: level}
+	c := &Codec{dicts: map[uint32]dictInfo{}, level: level, idleTTL: encoderIdleTTL}
 	set, err := newDecoderSet(nil)
 	if err != nil {
 		return nil, err
@@ -123,7 +141,7 @@ func NewCodecLevel(level zstd.EncoderLevel) (*Codec, error) {
 }
 
 func newDecoderSet(dicts map[uint32]dictInfo) (*decoderSet, error) {
-	opts := []zstd.DOption{zstd.WithDecoderMaxMemory(maxDecodedSize), zstd.WithDecoderConcurrency(0)}
+	opts := []zstd.DOption{zstd.WithDecoderMaxMemory(maxDecodedSize), zstd.WithDecoderConcurrency(4)}
 	if len(dicts) > 0 {
 		list := make([][]byte, 0, len(dicts))
 		for _, d := range dicts {
@@ -183,36 +201,98 @@ func (c *Codec) AddDict(id uint32, data []byte) error {
 	return nil
 }
 
-// encoder returns the shared encoder for a dictionary ID (0 is no dictionary).
-func (c *Codec) encoder(dictID uint32) (*zstd.Encoder, error) {
+// pooledEncoder is an encoder with the dictionary it was made for.
+type pooledEncoder struct {
+	id  uint32
+	enc *zstd.Encoder
+}
+
+// acquire returns an encoder for a dictionary ID (0 is no dictionary). Call
+// release when the encoding is done. At most one idle encoder is kept: a
+// dictionary encoder holds tens of MiB, so one per account would add up.
+func (c *Codec) acquire(dictID uint32) (*pooledEncoder, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if e, ok := c.encoders[dictID]; ok {
-		return e, nil
-	}
-	opts := []zstd.EOption{zstd.WithEncoderLevel(c.level), zstd.WithEncoderCRC(true), zstd.WithEncoderConcurrency(2)}
-	if dictID != 0 {
-		d, ok := c.dicts[dictID]
-		if !ok {
-			return nil, fmt.Errorf("%w: %d", ErrUnknownDict, dictID)
+	p := c.spare
+	if p != nil && p.id == dictID {
+		c.spare = nil
+	} else {
+		opts := []zstd.EOption{
+			zstd.WithEncoderLevel(c.level), zstd.WithEncoderCRC(true),
+			zstd.WithEncoderConcurrency(1), zstd.WithWindowSize(encoderWindow),
 		}
-		opts = append(opts, zstd.WithEncoderDict(d.data))
+		if dictID != 0 {
+			d, ok := c.dicts[dictID]
+			if !ok {
+				return nil, fmt.Errorf("%w: %d", ErrUnknownDict, dictID)
+			}
+			opts = append(opts, zstd.WithEncoderDict(d.data))
+		}
+		enc, err := zstd.NewWriter(nil, opts...)
+		if err != nil {
+			return nil, fmt.Errorf("zstd encoder: %w", err)
+		}
+		p = &pooledEncoder{id: dictID, enc: enc}
 	}
-	e, err := zstd.NewWriter(nil, opts...)
-	if err != nil {
-		return nil, fmt.Errorf("zstd encoder: %w", err)
+	c.inUse++
+	if c.idle != nil {
+		c.idle.Stop()
 	}
-	c.encoders[dictID] = e
-	return e, nil
+	return p, nil
+}
+
+// release gives the encoder back. It becomes the spare one (the older spare
+// is closed).
+func (c *Codec) release(p *pooledEncoder) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.inUse--
+	if old := c.spare; old != nil {
+		_ = old.enc.Close()
+	}
+	c.spare = p
+	if c.inUse == 0 {
+		c.idle = time.AfterFunc(c.idleTTL, c.releaseIdle)
+	}
+}
+
+// releaseIdle closes the spare encoder if nobody uses the codec.
+func (c *Codec) releaseIdle() {
+	c.mu.Lock()
+	if c.inUse > 0 || c.spare == nil {
+		c.mu.Unlock()
+		return
+	}
+	_ = c.spare.enc.Close()
+	c.spare = nil
+	c.mu.Unlock()
+	// Give the memory back to the system now.
+	debug.FreeOSMemory()
+}
+
+// Close releases the encoder and the decoder. The codec must not be used after.
+func (c *Codec) Close() {
+	c.mu.Lock()
+	if c.idle != nil {
+		c.idle.Stop()
+	}
+	if c.spare != nil {
+		_ = c.spare.enc.Close()
+		c.spare = nil
+	}
+	c.mu.Unlock()
+	c.dec.Load().dec.Close()
 }
 
 // Encode makes a segment file from a serialized archive.v1.Segment. dictID 0
 // means no dictionary, else the dictionary must be registered.
 func (c *Codec) Encode(dictID uint32, segment []byte) ([]byte, error) {
-	enc, err := c.encoder(dictID)
+	p, err := c.acquire(dictID)
 	if err != nil {
 		return nil, err
 	}
+	defer c.release(p)
+	enc := p.enc
 	out := make([]byte, headerSize, headerSize+len(segment)/3+64)
 	copy(out, magic[:])
 	out[4] = version

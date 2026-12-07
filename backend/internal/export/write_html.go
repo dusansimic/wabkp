@@ -39,6 +39,7 @@ func humanSize(n int64) string {
 type monthHead struct {
 	ChatName string
 	Month    string
+	Zone     string
 	Prev     string
 	Next     string
 }
@@ -100,7 +101,7 @@ func (cr *chatRun) writeHTML(ctx context.Context, countMessages bool) error {
 }
 
 func (cr *chatRun) monthHead(month string) monthHead {
-	h := monthHead{ChatName: cr.chat.Name, Month: month}
+	h := monthHead{ChatName: cr.chat.Name, Month: month, Zone: cr.loc.String()}
 	if h.ChatName == "" {
 		h.ChatName = PhoneOf(cr.chat.JID)
 	}
@@ -126,8 +127,9 @@ type indexChat struct {
 func (r *run) writeIndexHTML() error {
 	data := struct {
 		ExportedAt string
+		Zone       string
 		Chats      []indexChat
-	}{ExportedAt: r.now.Format("2006-01-02 15:04")}
+	}{ExportedAt: r.now.Format("2006-01-02 15:04"), Zone: r.loc.String()}
 	for _, s := range r.summary {
 		name := s.Chat.Name
 		if name == "" {

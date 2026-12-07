@@ -316,3 +316,49 @@ func TestContextCancel(t *testing.T) {
 		t.Error("want an error for a canceled context")
 	}
 }
+
+// The times of the files use the zone of the export: TXT and HTML show the
+// local time, JSON keeps RFC 3339 with the offset.
+func TestExportTimeZone(t *testing.T) {
+	loc, err := LoadZone("Asia/Tokyo") // UTC+9, no daylight saving
+	if err != nil {
+		t.Fatal(err)
+	}
+	utc, _ := buildZip(t, fixtureStore(), Params{Chats: fixtureChats()[:1], Formats: allFormats(), ContentKinds: 255})
+	tokyo, _ := buildZip(t, fixtureStore(), Params{Chats: fixtureChats()[:1], Formats: allFormats(), ContentKinds: 255, Location: loc})
+	read := func(zr *zip.Reader, name string) string {
+		t.Helper()
+		for _, f := range zr.File {
+			if f.Name == name {
+				rc, err := f.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = rc.Close() }()
+				b, _ := io.ReadAll(rc)
+				return string(b)
+			}
+		}
+		t.Fatalf("%s is not in the ZIP", name)
+		return ""
+	}
+	msgs := "chats/weekend-trip-1/messages.json"
+	if j := read(tokyo, msgs); !strings.Contains(j, "+09:00") || strings.Contains(read(utc, msgs), "+09:00") {
+		t.Errorf("JSON times do not carry the zone offset:\n%.300s", j)
+	}
+	if !strings.Contains(read(utc, msgs), `"ts":"2026-11-28T09:00:`) && !strings.Contains(read(utc, msgs), `"ts": "2026-11-28T09:00:`) {
+		t.Logf("UTC JSON sample: %.200s", read(utc, msgs))
+	}
+	if txt := read(tokyo, "chats/weekend-trip-1/chat.txt"); txt == read(utc, "chats/weekend-trip-1/chat.txt") {
+		t.Error("TXT times did not change with the zone")
+	}
+	if !strings.Contains(read(tokyo, "README.txt"), "Asia/Tokyo") || !strings.Contains(read(tokyo, "index.html"), "Asia/Tokyo") {
+		t.Error("README and index do not name the zone")
+	}
+	if _, err := LoadZone("Not/AZone"); err == nil {
+		t.Error("an unknown zone was accepted")
+	}
+	if _, err := LoadZone("Local"); err == nil {
+		t.Error("Local was accepted")
+	}
+}

@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
+	_ "time/tzdata" // IANA zones for exports, the image has no zoneinfo
 
 	"github.com/dusansimic/wabkp/backend/gen/sqlcgen"
 	"github.com/dusansimic/wabkp/backend/internal/archive"
@@ -38,6 +41,8 @@ commands:
                             set the password of a user (creates the user if it
                             does not exist). Reads the password from the
                             terminal prompt or from stdin.
+  healthcheck               check that the local server answers (for the
+                            container health check)
   version                   print the version
 `
 
@@ -64,6 +69,8 @@ func run(args []string) error {
 		}
 		fmt.Fprint(os.Stderr, usage)
 		return errors.New("unknown user command")
+	case "healthcheck":
+		return healthcheck()
 	case "version":
 		_, _ = fmt.Fprintf(os.Stdout, "wabkp %s (%s)\n", version.Version, version.Commit)
 		return nil
@@ -74,6 +81,29 @@ func run(args []string) error {
 		fmt.Fprint(os.Stderr, usage)
 		return fmt.Errorf("unknown command %q", args[0])
 	}
+}
+
+// healthcheck asks the local server for /healthz. The distroless image has no
+// curl, so the binary does it. HTTP_ADDR gives the port.
+func healthcheck() error {
+	addr := os.Getenv("WABKP_HTTP_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("WABKP_HTTP_ADDR: %w", err)
+	}
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get("http://" + net.JoinHostPort("127.0.0.1", port) + "/healthz")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthz answered %s", resp.Status)
+	}
+	return nil
 }
 
 func newLogger(cfg *config.Config) *slog.Logger {
@@ -111,6 +141,12 @@ func serve() error {
 	slog.SetDefault(log)
 	log.Info("starting", "version", version.Version, "commit", version.Commit, "addr", cfg.HTTPAddr)
 
+	// A soft limit keeps the memory of the process low: the garbage collector
+	// works harder when the Go heap comes near it. It is not a hard limit.
+	if cfg.MemoryLimitMiB > 0 && os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(int64(cfg.MemoryLimitMiB) << 20)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -147,7 +183,14 @@ func serve() error {
 	if created {
 		log.Info("owner created from environment", "username", cfg.AdminUsername)
 	}
-	go authSvc.RunCleanup(ctx, time.Hour)
+	// The background work runs on appCtx, not on ctx. A stop signal ends ctx,
+	// and the shutdown stops each part in its own order (see below).
+	appCtx, appCancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer appCancel()
+	// bgCtx is for the periodic enqueue loops. They stop before the queue.
+	bgCtx, bgCancel := context.WithCancel(appCtx)
+	defer bgCancel()
+	go authSvc.RunCleanup(bgCtx, time.Hour)
 
 	// WhatsApp. The advisory lock above is held, so no other process uses the
 	// device keys. The manager checks this again before it connects.
@@ -220,27 +263,40 @@ func serve() error {
 	// that the ingest hook deletes.
 	waManager.OnDelete(archiveSvc.OnAccountDelete)
 	waManager.OnDelete(ingestSvc.OnAccountDelete)
-	jobQueue.Start(ctx)
-	go archiveSvc.RunSchedule(ctx)
-	go mediaSvc.RunSchedule(ctx)
-	go exportSvc.RunSchedule(ctx)
-	if err := jobsSvc.Start(ctx); err != nil {
+	jobQueue.Start(appCtx)
+	// On an error return, stop the workers before the database closes.
+	defer func() {
+		appCancel()
+		jobQueue.Wait()
+	}()
+	go archiveSvc.RunSchedule(bgCtx)
+	go mediaSvc.RunSchedule(bgCtx)
+	go exportSvc.RunSchedule(bgCtx)
+	if err := jobsSvc.Start(appCtx); err != nil {
 		return fmt.Errorf("start backup jobs: %w", err)
 	}
 
-	if err := waManager.Start(ctx); err != nil {
+	if err := waManager.Start(appCtx); err != nil {
 		return fmt.Errorf("start whatsapp manager: %w", err)
 	}
-	defer waManager.Close()
+	defer waManager.Close() // error paths; the normal stop calls it in shutdown
 
+	// streamsDone ends the long streams (backup progress, pairing) when the
+	// shutdown starts, so the HTTP server does not wait for them.
+	streamsDone := make(chan struct{})
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Deps{
 			DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts,
-			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Jobs: jobsSvc, Exports: exportSvc, Objects: store, Done: ctx.Done(), Log: log,
+			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Jobs: jobsSvc, Exports: exportSvc, Objects: store,
+			Done: streamsDone, TrustedProxies: cfg.TrustedProxies, Log: log,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	srv.RegisterOnShutdown(func() {
+		close(streamsDone)
+		waManager.CancelPairing()
+	})
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -254,17 +310,36 @@ func serve() error {
 	case <-ctx.Done():
 	}
 
-	log.Info("shutting down")
-	// Close the WhatsApp clients first. This ends running pairing streams, so
-	// the HTTP server does not wait for them.
-	waManager.Close()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
-	}
-	// The context is cancelled, so the queue workers stop. Wait for the running tasks.
-	jobQueue.Wait()
+	shutdown(log, cfg.ShutdownTimeout, srv, bgCancel, jobQueue, waManager.Close)
 	log.Info("stopped")
 	return nil
+}
+
+// shutdown stops the server in this order, inside one time budget:
+//
+//  1. Stop accepting HTTP requests and end the streams. Running requests may
+//     finish (at most half of the budget).
+//  2. Stop the periodic loops and the queue workers. Running tasks may finish.
+//     When the budget ends, they are interrupted and go back to the queue.
+//  3. Disconnect the WhatsApp clients.
+//
+// The caller closes the database after it returns (deferred calls).
+func shutdown(log *slog.Logger, timeout time.Duration, srv *http.Server, stopLoops context.CancelFunc, q *queue.Queue, closeWA func()) {
+	budget, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	log.Info("shutting down", "timeout", timeout)
+
+	httpCtx, httpCancel := context.WithTimeout(budget, timeout/2)
+	if err := srv.Shutdown(httpCtx); err != nil {
+		log.Warn("http requests did not finish in time, closing them", "error", err)
+		_ = srv.Close()
+	}
+	httpCancel()
+
+	stopLoops()
+	if err := q.Shutdown(budget); err != nil {
+		log.Warn("queue stopped with interrupted tasks", "error", err)
+	}
+
+	closeWA()
 }

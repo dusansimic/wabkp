@@ -10,6 +10,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"github.com/dusansimic/wabkp/backend/gen/sqlcgen"
+	"github.com/dusansimic/wabkp/backend/internal/queue"
 )
 
 // Dictionary training rules (plan section 06).
@@ -60,13 +61,10 @@ func TrainDict(samples [][]byte, dbID int64) ([]byte, error) {
 }
 
 // dictFor returns the ID of the dictionary to seal with for the account (0 if
-// the account has none yet). It trains a new dictionary when the rules say so.
-// The dictionary is registered in the codec.
+// the account has none yet). It never trains: when the rules say that a new
+// dictionary is due, it queues the task TaskTrainDict and goes on with the
+// dictionary it has. The dictionary is registered in the codec.
 func (s *Service) dictFor(ctx context.Context, accountID int64) (uint32, error) {
-	mu := s.accountLock(accountID)
-	mu.Lock()
-	defer mu.Unlock()
-
 	latest, err := s.q.GetLatestZstdDict(ctx, accountID)
 	hasDict := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -77,26 +75,70 @@ func (s *Service) dictFor(ctx context.Context, accountID int64) (uint32, error) 
 			return 0, err
 		}
 	}
-	// The message count is only needed when a decision depends on it. A cheap
-	// check first: an account with a dictionary is counted at most once per run.
+	// The message count is taken once per account and run (see dictCache).
 	count, err := s.q.CountAccountMessages(ctx, accountID)
 	if err != nil {
 		return 0, fmt.Errorf("count messages: %w", err)
 	}
 	if NeedsTraining(count, hasDict, latest.MessageCount) {
-		id, err := s.trainDict(ctx, accountID, count)
-		switch {
-		case err != nil:
-			// Sealing without a new dictionary is fine. Try again at the next run.
-			s.log.Warn("train dictionary failed", "account", accountID, "error", err)
-		case id != 0:
-			return id, nil
-		}
+		s.enqueueTrainDict(ctx, accountID)
 	}
 	if hasDict {
 		return uint32(latest.ID), nil
 	}
 	return 0, nil
+}
+
+type trainPayload struct {
+	AccountID int64 `json:"account_id"`
+}
+
+// enqueueTrainDict queues a training task for the account. The dedup key
+// keeps one task per account. A failure is only logged: the next seal run
+// tries again.
+func (s *Service) enqueueTrainDict(ctx context.Context, accountID int64) {
+	if s.queue == nil {
+		return
+	}
+	_, err := s.queue.Enqueue(ctx, queue.EnqueueOptions{
+		Kind: TaskTrainDict, Payload: trainPayload{AccountID: accountID},
+		DedupKey: fmt.Sprintf("%s:%d", TaskTrainDict, accountID), MaxAttempts: 3,
+	})
+	if err != nil && ctx.Err() == nil {
+		s.log.Warn("queue dictionary training", "account", accountID, "error", err)
+	}
+}
+
+func (s *Service) runTrainDict(ctx context.Context, task queue.Task) error {
+	var p trainPayload
+	if err := task.Decode(&p); err != nil {
+		return err
+	}
+	_, err := s.TrainDictIfDue(ctx, p.AccountID)
+	return err
+}
+
+// TrainDictIfDue trains a new dictionary for the account if the rules say so
+// and returns its ID (0 if nothing was trained). The queue task
+// TaskTrainDict calls it.
+func (s *Service) TrainDictIfDue(ctx context.Context, accountID int64) (uint32, error) {
+	mu := s.accountLock(accountID)
+	mu.Lock()
+	defer mu.Unlock()
+
+	latest, err := s.q.GetLatestZstdDict(ctx, accountID)
+	hasDict := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("get dictionary: %w", err)
+	}
+	count, err := s.q.CountAccountMessages(ctx, accountID)
+	if err != nil {
+		return 0, fmt.Errorf("count messages: %w", err)
+	}
+	if !NeedsTraining(count, hasDict, latest.MessageCount) {
+		return 0, nil
+	}
+	return s.trainDict(ctx, accountID, count)
 }
 
 // trainDict samples records, trains, stores and registers a dictionary. It

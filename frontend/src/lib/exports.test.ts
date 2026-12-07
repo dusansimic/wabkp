@@ -55,6 +55,7 @@ test("toExportRequest covers whole days", () => {
   const to = new Date(Number(req.to!.seconds) * 1000);
   expect([from.getHours(), from.getMinutes()]).toEqual([0, 0]);
   expect([to.getHours(), to.getMinutes()]).toEqual([23, 59]);
+  expect(req.timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 
 test("busy states and polling", () => {

@@ -1,6 +1,7 @@
 package export
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -143,6 +144,25 @@ type CreateParams struct {
 	Formats      []Format
 	ContentKinds int
 	From, To     time.Time
+	// TimeZone is an IANA zone name. Empty means UTC. The caller checks it
+	// with LoadZone.
+	TimeZone string
+}
+
+// LoadZone returns the location for an IANA zone name. An empty name means
+// UTC. "Local" is not accepted, because it depends on the server.
+func LoadZone(name string) (*time.Location, error) {
+	if name == "" || name == "UTC" {
+		return time.UTC, nil
+	}
+	if name == "Local" || len(name) > 64 {
+		return nil, fmt.Errorf("unknown time zone %q", name)
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return nil, fmt.Errorf("unknown time zone %q", name)
+	}
+	return loc, nil
 }
 
 func tsz(t time.Time) pgtype.Timestamptz {
@@ -167,7 +187,7 @@ func (s *Service) Create(ctx context.Context, p CreateParams) (sqlcgen.AppExport
 	}
 	row, err := s.q.InsertExport(ctx, sqlcgen.InsertExportParams{
 		ChatIds: p.ChatIDs, Formats: formats, ContentKinds: int16(p.ContentKinds),
-		FromTs: tsz(p.From), ToTs: tsz(p.To), ExpiresAt: s.expiry(),
+		FromTs: tsz(p.From), ToTs: tsz(p.To), TimeZone: cmp.Or(p.TimeZone, "UTC"), ExpiresAt: s.expiry(),
 	})
 	if err != nil {
 		return sqlcgen.AppExport{}, fmt.Errorf("insert export: %w", err)
@@ -293,6 +313,11 @@ func (s *Service) build(ctx context.Context, row sqlcgen.AppExport, key string) 
 	params := Params{
 		Chats: chats, Formats: Formats(row.Formats), ContentKinds: int(row.ContentKinds),
 		From: row.FromTs.Time, To: row.ToTs.Time,
+	}
+	if params.Location, err = LoadZone(row.TimeZone); err != nil {
+		// The zone was valid when the export was created. Fall back to UTC.
+		s.log.Warn("export time zone is not available, using UTC", "export", row.ID, "zone", row.TimeZone)
+		params.Location = time.UTC
 	}
 	builder := &Builder{
 		Store: s.store, Objects: s.objects, Log: s.log, Now: s.now, ProgressInterval: s.tick,

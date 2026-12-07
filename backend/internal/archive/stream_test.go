@@ -144,3 +144,48 @@ func TestReadModifiers(t *testing.T) {
 		t.Errorf("no targets: %v %v", got, err)
 	}
 }
+
+// A compaction that replaces the segments while an export streams the chat
+// must not fail the stream: it continues after the last message, once each.
+func TestStreamChatContinuesAfterCompaction(t *testing.T) {
+	e := newEnv(t, nil)
+	ctx := context.Background()
+	chat := e.newChat(t, 1, "c@g.us")
+	jan := time.Date(2025, 1, 3, 10, 0, 0, 0, time.UTC)
+	for i := range 3 {
+		e.stage(t, chat, fixture(30, uint64(i+1), jan.Add(time.Duration(i)*24*time.Hour), false), nil)
+		if _, err := e.svc.SealChatNow(ctx, chat); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(e.segments(t, chat)); n != 3 {
+		t.Fatalf("%d segments, want 3", n)
+	}
+	want := streamAll(t, e.svc, chat, archive.StreamRange{})
+	if len(want) != 90 {
+		t.Fatalf("%d messages, want 90", len(want))
+	}
+
+	var got []*archivev1.ArchivedMessage
+	compacted := false
+	err := e.svc.StreamChat(ctx, chat, archive.StreamRange{}, func(m *archivev1.ArchivedMessage) error {
+		got = append(got, m)
+		if len(got) == 10 && !compacted {
+			compacted = true
+			res, err := e.svc.Compact(ctx)
+			if err != nil || res.Created != 1 {
+				t.Errorf("compaction = %+v, %v", res, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("stream failed after the compaction: %v", err)
+	}
+	if !slices.Equal(ids(got), ids(want)) {
+		t.Errorf("streamed %d messages, want the same %d in the same order", len(got), len(want))
+	}
+	if n := len(e.segments(t, chat)); n != 1 {
+		t.Errorf("%d segments after compaction, want 1", n)
+	}
+}

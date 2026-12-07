@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -318,5 +319,67 @@ func TestOnAccountDelete(t *testing.T) {
 	}
 	if keys := storagetest.Keys(t, e.store, e.prefix); len(keys) != 0 {
 		t.Errorf("inbox objects left: %v", keys)
+	}
+}
+
+// Deleting an account with its data removes the media files and the profile
+// pictures from S3, and keeps the objects of other accounts.
+func TestOnAccountDeleteRemovesMediaAndAvatarObjects(t *testing.T) {
+	e := newEnv(t)
+	ctx := e.ctx()
+	other := e.acct.ID + 1000
+
+	put := func(key string) string {
+		t.Helper()
+		full := e.prefix + key
+		if err := e.store.Put(ctx, full, []byte("data"), "application/octet-stream"); err != nil {
+			t.Fatal(err)
+		}
+		return full
+	}
+	mine := []string{put("media/a/1.jpg"), put("media/a/2.mp4"), put("avatars/a/1.jpg")}
+	theirs := []string{put("media/b/1.jpg"), put("avatars/b/1.jpg")}
+
+	insertMedia := func(account int64, sha byte, key string) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, `INSERT INTO app.media (account_id, file_sha256, kind, s3_key, state)
+			VALUES ($1, $2, 2, $3, 'stored')`, account, []byte{sha}, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insertMedia(e.acct.ID, 1, mine[0])
+	insertMedia(e.acct.ID, 2, mine[1])
+	// A media row that was never downloaded has no object.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO app.media (account_id, file_sha256, kind) VALUES ($1, '\x03', 2)`, e.acct.ID); err != nil {
+		t.Fatal(err)
+	}
+	insertMedia(other, 4, theirs[0])
+	for _, a := range []struct {
+		account int64
+		key     string
+	}{{e.acct.ID, mine[2]}, {other, theirs[1]}} {
+		if err := e.q.InsertAvatar(ctx, sqlcgen.InsertAvatarParams{AccountID: a.account, Jid: "x@s.whatsapp.net", PictureID: "p", S3Key: a.key}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := e.svc.OnAccountDelete(ctx, e.acct.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	left := storagetest.Keys(t, e.store, e.prefix)
+	slices.Sort(left)
+	want := slices.Clone(theirs)
+	slices.Sort(want)
+	if !slices.Equal(left, want) {
+		t.Errorf("objects left = %v, want only the other account's %v", left, want)
+	}
+	if n := e.count("SELECT count(*) FROM app.media WHERE account_id = $1", e.acct.ID); n != 0 {
+		t.Errorf("%d media rows left", n)
+	}
+	if n := e.count("SELECT count(*) FROM app.avatars WHERE account_id = $1", e.acct.ID); n != 0 {
+		t.Errorf("%d avatar rows left", n)
+	}
+	if n := e.count("SELECT count(*) FROM app.media WHERE account_id = $1", other); n != 1 {
+		t.Errorf("other account has %d media rows, want 1", n)
 	}
 }

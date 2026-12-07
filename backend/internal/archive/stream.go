@@ -28,17 +28,42 @@ type StreamRange struct {
 // only a few segments in memory, so it works for chats of any size. fn must not
 // change the messages: they can be shared with the segment cache.
 //
-// If a compaction replaces a segment while the stream runs, it returns
-// ErrSegmentGone after some messages were sent. The caller starts again.
+// If a compaction replaces a segment while the stream runs, StreamChat lists
+// the segments of the chat again and continues after the last message that it
+// sent. fn sees every message once, in order. It returns ErrSegmentGone only
+// if this fails maxStreamResumes times in a row.
 //
 // Segments of a chat can overlap in time (late history is sealed after newer
 // live messages). StreamChat merges them, so the order is always right.
 func (s *Service) StreamChat(ctx context.Context, chatID int64, r StreamRange, fn func(*archivev1.ArchivedMessage) error) error {
-	return s.streamChat(ctx, chatID, r, fn)
+	var last *archivev1.ArchivedMessage // the last message that fn got
+	wrapped := func(m *archivev1.ArchivedMessage) error {
+		if last != nil && compareMessages(m, last) <= 0 {
+			return nil // sent before the restart
+		}
+		if err := fn(m); err != nil {
+			return err
+		}
+		last = m
+		return nil
+	}
+	for attempt := 0; ; attempt++ {
+		err := s.streamChat(ctx, chatID, r, wrapped)
+		if !errors.Is(err, errSegmentGone) || attempt >= maxStreamResumes {
+			return err
+		}
+		s.log.Info("segment replaced while streaming, listing segments again", "chat", chatID, "attempt", attempt+1)
+		if last != nil {
+			r.FromMs = last.GetTsMs()
+		}
+	}
 }
 
+// maxStreamResumes limits the restarts of one StreamChat after a compaction.
+const maxStreamResumes = 5
+
 // ErrSegmentGone is returned by StreamChat when a compaction replaced a
-// segment while the stream was running. The caller may start the stream again.
+// segment again and again while the stream was running.
 var ErrSegmentGone = errSegmentGone
 
 // msgSource is a sorted list of messages that is read forward.

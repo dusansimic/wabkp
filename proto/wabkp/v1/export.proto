@@ -61,6 +61,8 @@ message Export {
   google.protobuf.Timestamp expires_at = 14;
   // Path of the download, set when the state is DONE.
   string download_path = 15;
+  // IANA time zone name that the files use to show times.
+  string time_zone = 16;
 }
 
 message CreateExportRequest {
@@ -72,6 +74,10 @@ message CreateExportRequest {
   repeated ContentKind kinds = 3;
   google.protobuf.Timestamp from = 4;
   google.protobuf.Timestamp to = 5;
+  // IANA time zone name (for example "Europe/Belgrade"). The TXT and HTML
+  // files show times in this zone. JSON uses RFC 3339 with the zone offset.
+  // Empty means UTC.
+  string time_zone = 6;
 }
 
 message CreateExportResponse {

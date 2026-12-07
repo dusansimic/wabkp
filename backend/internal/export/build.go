@@ -3,6 +3,7 @@ package export
 import (
 	"archive/zip"
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,6 +50,8 @@ type Params struct {
 	ContentKinds int
 	// From and To limit the messages by time. A zero time is "no limit".
 	From, To time.Time
+	// Location is the zone of the times in the files. Nil means UTC.
+	Location *time.Location
 }
 
 // MediaRow is a media file of the database.
@@ -120,6 +123,7 @@ type run struct {
 	zw     *zip.Writer
 	cw     *countingWriter
 	now    time.Time
+	loc    *time.Location
 	fromMs int64
 	toMs   int64
 
@@ -175,7 +179,7 @@ func (b *Builder) Build(ctx context.Context, p Params, w io.Writer) (Progress, e
 		b.ProgressInterval = 2 * time.Second
 	}
 	r := &run{
-		b: b, p: &p, now: b.Now().UTC(),
+		b: b, p: &p, loc: cmp.Or(p.Location, time.UTC),
 		written: map[string]*MediaFile{}, skipped: map[string]bool{},
 	}
 	if !p.From.IsZero() {
@@ -184,11 +188,12 @@ func (b *Builder) Build(ctx context.Context, p Params, w io.Writer) (Progress, e
 	if !p.To.IsZero() {
 		r.toMs = p.To.UnixMilli()
 	}
+	r.now = b.Now().In(r.loc)
 	r.cw = &countingWriter{w: w}
 	r.zw = zip.NewWriter(r.cw)
 
 	if err := r.textFile("README.txt", func(w io.Writer) error {
-		_, err := io.WriteString(w, readme(p.Formats))
+		_, err := io.WriteString(w, readme(p.Formats, r.loc.String()))
 		return err
 	}); err != nil {
 		return r.prog, err
@@ -341,7 +346,7 @@ func (cr *chatRun) index(ctx context.Context) error {
 		if !cr.wanted(m) {
 			return nil
 		}
-		ts := time.UnixMilli(m.GetTsMs()).UTC()
+		ts := time.UnixMilli(m.GetTsMs()).In(cr.loc)
 		if cr.count == 0 {
 			cr.first = ts
 		}
@@ -418,14 +423,26 @@ func (cr *chatRun) sender(jid string, fromMe bool) SenderView {
 	return SenderView{JID: jid, Name: cr.names.Name(jid, fromMe), FromMe: fromMe}
 }
 
+// editHistory moves the times of the edits to the zone of the export.
+func (cr *chatRun) editHistory(list []Edit) []Edit {
+	if len(list) == 0 {
+		return nil
+	}
+	out := make([]Edit, len(list))
+	for i, e := range list {
+		out[i] = Edit{Ts: e.Ts.In(cr.loc), Text: e.Text}
+	}
+	return out
+}
+
 func (cr *chatRun) view(mg *Merged) *View {
 	m := mg.Msg
 	v := &View{
-		ID: m.GetWaId(), Ts: time.UnixMilli(m.GetTsMs()).UTC(),
+		ID: m.GetWaId(), Ts: time.UnixMilli(m.GetTsMs()).In(cr.loc),
 		Sender: cr.sender(m.GetSenderJid(), m.GetFromMe()),
 		Kind:   m.GetKind(), Text: mg.Text,
-		Edited: mg.Edited, EditedAt: mg.EditedAt.UTC(), EditHistory: mg.EditHistory,
-		Deleted: mg.Deleted, DeletedAt: mg.DeletedAt.UTC(),
+		Edited: mg.Edited, EditedAt: mg.EditedAt.In(cr.loc), EditHistory: cr.editHistory(mg.EditHistory),
+		Deleted: mg.Deleted, DeletedAt: mg.DeletedAt.In(cr.loc),
 		FileName: mg.FileName, Location: mg.Location, Poll: mg.Poll,
 	}
 	if m.GetKind() == archivev1.Kind_KIND_SYSTEM && m.GetSenderJid() == "" {

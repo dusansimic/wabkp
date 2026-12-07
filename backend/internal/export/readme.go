@@ -6,7 +6,11 @@ import (
 )
 
 // readme makes README.txt of the ZIP. It documents the layout and the JSON schema.
-func readme(formats []Format) string {
+func readme(formats []Format, zone string) string {
+	jsonZone := "UTC"
+	if zone != "UTC" {
+		jsonZone = "with the UTC offset of " + zone
+	}
 	var sb strings.Builder
 	sb.WriteString(`WhatsApp export made by wabkp
 =============================
@@ -30,7 +34,7 @@ Contents
                                   {xx} is the first 2 characters of the SHA-256 of the file.
 
 {chat} is the name of the chat and its ID in wabkp, for example "family-12".
-All times are UTC. A message whose media file was not downloaded has no file
+All times are in the time zone ` + zone + `. A message whose media file was not downloaded has no file
 in the ZIP. It is marked "<media not available>".
 
 Changes of messages are merged
@@ -45,7 +49,7 @@ Changes of messages are merged
 		sb.WriteString(`
 Text format
 -----------
-  [06/12/2026, 14:03:22] Name: text           DD/MM/YYYY, 24-hour time, UTC
+  [06/12/2026, 14:03:22] Name: text           DD/MM/YYYY, 24-hour time, ` + zone + `
   [06/12/2026, 14:03:22] Name: <attached: media/ab/abcd….jpg>
                                               the media file (path in this ZIP)
   [06/12/2026, 14:03:22] Name: <media not available>
@@ -61,7 +65,7 @@ JSON schema (format_version 1)
 chats/{chat}/messages.json is an array. One message per line. Each message:
 
   id            string   WhatsApp message ID
-  ts            string   time, ISO 8601 / RFC 3339, UTC
+  ts            string   time, ISO 8601 / RFC 3339, ` + jsonZone + `
   sender        object   { jid, name, from_me }. name is the address book name,
                          else the push name, else the phone number. "You" if from_me.
   kind          string   text, image, video, video_note, voice, audio, document,

@@ -1,0 +1,87 @@
+# wabkp: app + Postgres + Garage (S3). Run from this directory:
+#   cp .env.example .env   # then fill in the secrets
+#   docker compose up -d --build
+name: wabkp
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${WABKP_VERSION:-dev}
+        COMMIT: ${WABKP_COMMIT:-unknown}
+    image: ${WABKP_IMAGE:-wabkp:local}
+    restart: unless-stopped
+    ports:
+      # Host port. Put a TLS reverse proxy in front of it. Use
+      # "127.0.0.1:8080:8080" if the proxy runs on the same host.
+      - "${WABKP_PORT:-8080}:8080"
+    environment:
+      WABKP_DATABASE_URL: postgres://wabkp:${POSTGRES_PASSWORD}@postgres:5432/wabkp?sslmode=disable
+      WABKP_S3_ENDPOINT: http://garage:3900
+      WABKP_S3_REGION: garage
+      WABKP_S3_BUCKET: ${S3_BUCKET:-wabkp}
+      WABKP_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      WABKP_S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      WABKP_S3_PATH_STYLE: "true"
+      WABKP_ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      WABKP_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      # Set to false only if you reach the app without TLS (not recommended).
+      WABKP_COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # Addresses of your reverse proxy. Needed for the client IP (login rate limit).
+      WABKP_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      WABKP_TMP_DIR: /tmp/wabkp
+    # Scratch space for media downloads and exports. In memory, owned by the
+    # nonroot user of the image (65532).
+    tmpfs:
+      - /tmp/wabkp:mode=0700,uid=65532,gid=65532
+    stop_grace_period: 45s # a bit more than WABKP_SHUTDOWN_TIMEOUT (30s)
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:19.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wabkp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: wabkp
+    volumes:
+      # This volume holds the WhatsApp device keys. Back it up.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wabkp -d wabkp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Remove this service to use an external S3 service. Then change the
+  # WABKP_S3_* values of the app above.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-wabkp}
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  garage-meta:
+  garage-data:

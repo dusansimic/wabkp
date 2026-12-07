@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/dusansimic/wabkp/backend/internal/archive"
 	"github.com/dusansimic/wabkp/backend/internal/archive/archivetest"
 	"github.com/dusansimic/wabkp/backend/internal/dbtest"
+	"github.com/dusansimic/wabkp/backend/internal/queue"
 	"github.com/dusansimic/wabkp/backend/internal/storage"
 	"github.com/dusansimic/wabkp/backend/internal/storage/storagetest"
 )
@@ -408,32 +410,80 @@ func TestSealMediaWaitAndThumbnails(t *testing.T) {
 	}
 }
 
+// recordingQueue is an Enqueuer that only remembers the tasks.
+type recordingQueue struct {
+	mu    sync.Mutex
+	tasks []queue.EnqueueOptions
+}
+
+func (r *recordingQueue) Enqueue(_ context.Context, o queue.EnqueueOptions) (queue.Enqueued, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tasks = append(r.tasks, o)
+	return queue.Enqueued{Created: true}, nil
+}
+
+func (r *recordingQueue) kinds() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for _, o := range r.tasks {
+		out = append(out, o.Kind+"|"+o.DedupKey)
+	}
+	return out
+}
+
 func TestDictionaryTrainingAndRetraining(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow")
 	}
-	e := newEnv(t, nil)
+	rq := &recordingQueue{}
+	e := newEnv(t, func(o *archive.Options) { o.Queue = rq })
 	ctx := context.Background()
 	const account = 4
 	chat := e.newChat(t, account, "d@g.us")
 	old := time.Now().Add(-5 * 24 * time.Hour)
+	train := func() uint32 {
+		t.Helper()
+		id, err := e.svc.TrainDictIfDue(ctx, account)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
 
-	// Below 2,000 messages: no dictionary.
+	// Below 2,000 messages: no dictionary and no training task.
 	e.stage(t, chat, fixture(1500, 1, old, false), nil)
 	if _, err := e.svc.SealChatNow(ctx, chat); err != nil {
 		t.Fatal(err)
 	}
-	if n := e.count(t, `SELECT count(*) FROM app.zstd_dicts`); n != 0 {
-		t.Fatalf("%d dictionaries after 1500 messages", n)
+	if id := train(); id != 0 {
+		t.Fatalf("trained dictionary %d after 1500 messages", id)
+	}
+	if n := e.count(t, `SELECT count(*) FROM app.zstd_dicts`); n != 0 || len(rq.kinds()) != 0 {
+		t.Fatalf("%d dictionaries, tasks %v after 1500 messages", n, rq.kinds())
 	}
 	if segs := e.segments(t, chat); len(segs) != 1 || segs[0].DictID != 0 {
 		t.Fatalf("segments = %+v", segs)
 	}
 
-	// Cross 2,000 messages: a dictionary is trained and used.
+	// Cross 2,000 messages: sealing queues the training and does not train.
 	e.stage(t, chat, fixture(1500, 2, old.Add(48*time.Hour), false), nil)
 	if _, err := e.svc.SealChatNow(ctx, chat); err != nil {
 		t.Fatal(err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM app.zstd_dicts`); n != 0 {
+		t.Fatalf("the seal trained a dictionary (%d)", n)
+	}
+	if want := []string{fmt.Sprintf("archive.train_dict|archive.train_dict:%d", account)}; !slices.Equal(rq.kinds(), want) {
+		t.Fatalf("queued tasks = %v, want %v", rq.kinds(), want)
+	}
+	if segs := e.segments(t, chat); len(segs) != 2 || segs[1].DictID != 0 {
+		t.Fatalf("the second segment waited for the dictionary: %+v", segs)
+	}
+	// The training task does the work.
+	if train() == 0 {
+		t.Fatal("no dictionary trained")
 	}
 	d, err := e.q.GetLatestZstdDict(ctx, account)
 	if err != nil {
@@ -442,17 +492,22 @@ func TestDictionaryTrainingAndRetraining(t *testing.T) {
 	if d.Size <= 0 || d.Size > archive.DictSize+1024 || d.MessageCount != 3000 || d.SampleCount < 100 {
 		t.Errorf("dictionary = size %d, samples %d, messages %d", d.Size, d.SampleCount, d.MessageCount)
 	}
+	// The next seal uses it.
+	e.stage(t, chat, fixture(500, 5, old.Add(60*time.Hour), false), nil)
+	if _, err := e.svc.SealChatNow(ctx, chat); err != nil {
+		t.Fatal(err)
+	}
 	segs := e.segments(t, chat)
-	if len(segs) != 2 || segs[1].DictID != d.ID {
-		t.Fatalf("second segment does not use dictionary %d: %+v", d.ID, segs)
+	if len(segs) != 3 || segs[2].DictID != d.ID {
+		t.Fatalf("third segment does not use dictionary %d: %+v", d.ID, segs)
 	}
 
-	// A new service reads both segments (one without, one with a dictionary).
+	// A new service reads all segments (two without, one with a dictionary).
 	other, err := archive.New(archive.Options{Pool: e.pool, Objects: e.store, KeyPrefix: e.prefix})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := readAll(t, other, chat, 500); len(got) != 3000 {
+	if got := readAll(t, other, chat, 500); len(got) != 3500 {
 		t.Fatalf("read %d messages", len(got))
 	}
 
@@ -461,10 +516,13 @@ func TestDictionaryTrainingAndRetraining(t *testing.T) {
 	if _, err := e.svc.SealChatNow(ctx, chat); err != nil {
 		t.Fatal(err)
 	}
+	if id := train(); id != 0 {
+		t.Errorf("retrained too early (dictionary %d)", id)
+	}
 	if n := e.count(t, `SELECT count(*) FROM app.zstd_dicts`); n != 1 {
 		t.Errorf("%d dictionaries, want 1", n)
 	}
-	// Fake the last training at 300 messages: 3,500 is above 10x? No (3,000 needed): retrain.
+	// Fake the last training at 300 messages: 4,000 is above 10x? No (3,000 needed): retrain.
 	if _, err := e.pool.Exec(ctx, `UPDATE app.zstd_dicts SET message_count = 300`); err != nil {
 		t.Fatal(err)
 	}
@@ -472,12 +530,15 @@ func TestDictionaryTrainingAndRetraining(t *testing.T) {
 	if _, err := e.svc.SealChatNow(ctx, chat); err != nil {
 		t.Fatal(err)
 	}
+	if train() == 0 {
+		t.Error("no retraining")
+	}
 	if n := e.count(t, `SELECT count(*) FROM app.zstd_dicts`); n != 2 {
 		t.Errorf("%d dictionaries after the retraining, want 2 (old ones are kept)", n)
 	}
 	// Old and new segments still decode.
-	if got := readAll(t, e.svc, chat, 500); len(got) != 3800 {
-		t.Errorf("read %d messages, want 3800", len(got))
+	if got := readAll(t, e.svc, chat, 500); len(got) != 4300 {
+		t.Errorf("read %d messages, want 4300", len(got))
 	}
 }
 

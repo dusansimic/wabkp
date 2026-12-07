@@ -1,4 +1,5 @@
 import { Outlet, useLoaderData } from "react-router";
+import { AccountBanners } from "@/components/account-banners";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -16,6 +17,7 @@ export function AppLayout() {
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
         </header>
+        <AccountBanners />
         <main className="flex-1 p-6">
           <Outlet />
         </main>

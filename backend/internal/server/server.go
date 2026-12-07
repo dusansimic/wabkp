@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"time"
 
 	connect "connectrpc.com/connect/v2"
@@ -50,7 +51,9 @@ type Deps struct {
 	Done <-chan struct{}
 	// ProgressInterval is the time between two pushes of WatchProgress. Default 2 seconds.
 	ProgressInterval time.Duration
-	Log              *slog.Logger
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For is used.
+	TrustedProxies []netip.Prefix
+	Log            *slog.Logger
 }
 
 // New returns the root HTTP handler.
@@ -60,7 +63,7 @@ func New(deps Deps) http.Handler {
 	rpc := connect.NewServer(deps.Auth.Interceptor())
 	wabkpv1connect.RegisterSystemServiceHandler(rpc, api.SystemService{Queries: deps.Queries})
 	wabkpv1connect.RegisterMessageServiceHandler(rpc, api.MessageService{Queries: deps.Queries, Reader: deps.Messages})
-	wabkpv1connect.RegisterAuthServiceHandler(rpc, api.AuthService{Auth: deps.Auth})
+	wabkpv1connect.RegisterAuthServiceHandler(rpc, api.AuthService{Auth: deps.Auth, TrustedProxies: deps.TrustedProxies})
 	wabkpv1connect.RegisterAccountServiceHandler(rpc, api.AccountService{Manager: deps.WA, Accounts: deps.Accounts, Log: deps.Log})
 	wabkpv1connect.RegisterChatServiceHandler(rpc, api.ChatService{Queries: deps.Queries, Accounts: deps.Accounts, Names: deps.Names})
 	wabkpv1connect.RegisterBackupServiceHandler(rpc, api.BackupService{

@@ -22,6 +22,7 @@ import (
 	archivev1 "github.com/dusansimic/wabkp/backend/gen/wabkp/archive/v1"
 	"github.com/dusansimic/wabkp/backend/internal/archive"
 	"github.com/dusansimic/wabkp/backend/internal/archive/archivetest"
+	"github.com/dusansimic/wabkp/backend/internal/config"
 )
 
 // rssBytes reads the resident set size of the process.
@@ -240,4 +241,135 @@ func envInt(name string, def int) int {
 func openZipLocal(t *testing.T, e *svcEnv, key string) *zipLister {
 	t.Helper()
 	return newZipLister(t, e, key)
+}
+
+// TestSealAndExportMemory checks the memory of a busy server: three accounts
+// with their own dictionaries are sealed at the same time (more than the real
+// queue does: it runs one seal task) while a big chat is exported. The peak
+// RSS of the whole test process must stay under 250 MiB. Needs
+// WABKP_BIG_TEST=1 and the mise daemons.
+func TestSealAndExportMemory(t *testing.T) {
+	if os.Getenv("WABKP_BIG_TEST") != "1" {
+		t.Skip("set WABKP_BIG_TEST=1 to run")
+	}
+	old := runtime.GOMAXPROCS(max(1, min(10, runtime.NumCPU()-2)))
+	defer runtime.GOMAXPROCS(old)
+	// The server sets the same soft limit at start (WABKP_MEMORY_LIMIT_MIB).
+	defer debug.SetMemoryLimit(debug.SetMemoryLimit(config.DefaultMemoryLimitMiB << 20))
+	ctx := context.Background()
+	e := newSvcEnv(t, func(o *Options) { o.ProgressInterval = time.Second })
+
+	chatOf := func(account int64, name string) int64 {
+		t.Helper()
+		var id int64
+		err := e.pool.QueryRow(ctx, `INSERT INTO app.chats (account_id, jid, kind, name) VALUES ($1, $2, 'group', $3) RETURNING id`,
+			account, fmt.Sprintf("%d-%d@g.us", account, time.Now().UnixNano()), name).Scan(&id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	var seq int
+	batchOf := func(n int, at time.Time) []*archivev1.ArchivedMessage {
+		seq++
+		out := archivetest.Messages(archivetest.Options{Messages: n, Seed: uint64(seq), Group: true, Start: at})
+		for i, m := range out {
+			m.WaId = fmt.Sprintf("S%03dM%06d", seq, i)
+		}
+		return out
+	}
+
+	// History: a chat with 100k sealed messages (account 1) that the export reads.
+	history := chatOf(1, "History")
+	at := time.Date(2022, 1, 1, 8, 0, 0, 0, time.UTC)
+	for range 5 {
+		msgs := batchOf(20_000, at)
+		at = time.UnixMilli(msgs[len(msgs)-1].GetTsMs()).Add(time.Minute)
+		stageBig(t, e, history, msgs)
+		if _, err := e.arch.SealChatNow(ctx, history); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Live chats of three accounts. Each account gets its own dictionary.
+	live := map[int64]int64{}
+	for _, acct := range []int64{1, 2, 3} {
+		c := chatOf(acct, fmt.Sprintf("Live %d", acct))
+		live[acct] = c
+		if acct != 1 {
+			stageBig(t, e, c, batchOf(5_000, time.Date(2023, 1, 1, 8, 0, 0, 0, time.UTC)))
+			if _, err := e.arch.SealChatNow(ctx, c); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := e.arch.TrainDictIfDue(ctx, acct); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// New rows for the seal during the measurement.
+	for acct, c := range live {
+		stageBig(t, e, c, batchOf(40_000, time.Date(2024, 1, int(acct), 8, 0, 0, 0, time.UTC)))
+	}
+	row, err := e.svc.Create(ctx, CreateParams{ChatIDs: []int64{history}, Formats: allFormats(), ContentKinds: 255})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	runtime.GC()
+	debug.FreeOSMemory()
+	baseRSS := rssBytes()
+
+	profDir := os.Getenv("WABKP_BIG_PROFILE") // a directory for a heap profile at the peak (debugging)
+	var peakRSS, peakHeap atomic.Uint64
+	done := make(chan struct{})
+	var sampler sync.WaitGroup
+	sampler.Add(1)
+	go func() {
+		defer sampler.Done()
+		tk := time.NewTicker(25 * time.Millisecond)
+		defer tk.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tk.C:
+				var ms runtime.MemStats
+				runtime.ReadMemStats(&ms)
+				if inuse := ms.HeapInuse + ms.StackInuse; profDir != "" && inuse > peakHeap.Load() && inuse > 150<<20 {
+					if f, err := os.Create(profDir + "/seal-export-peak.pb.gz"); err == nil {
+						_ = pprof.Lookup("heap").WriteTo(f, 0)
+						_ = f.Close()
+					}
+				}
+				bump(&peakHeap, ms.HeapInuse+ms.StackInuse)
+				bump(&peakRSS, uint64(rssBytes()))
+			}
+		}
+	}()
+
+	start := time.Now()
+	var work sync.WaitGroup
+	for _, c := range live {
+		work.Add(1)
+		go func() {
+			defer work.Done()
+			if _, err := e.arch.SealChatNow(ctx, c); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	e.run(t, row.ID)
+	work.Wait()
+	elapsed := time.Since(start)
+	close(done)
+	sampler.Wait()
+
+	if got := e.row(t, row.ID); got.State != "done" {
+		t.Fatalf("export state %q: %s", got.State, got.Error)
+	}
+	const mib = 1 << 20
+	t.Logf("SEAL+EXPORT MEMORY: %.1fs, baseline RSS %.1f MiB, peak RSS %.1f MiB, peak heap in use %.1f MiB",
+		elapsed.Seconds(), float64(baseRSS)/mib, float64(peakRSS.Load())/mib, float64(peakHeap.Load())/mib)
+	if peak := peakRSS.Load(); peak > 250*mib {
+		t.Errorf("peak RSS %.1f MiB is over 250 MiB", float64(peak)/mib)
+	}
 }

@@ -113,6 +113,8 @@ func TestCreateExportValidation(t *testing.T) {
 		{"only profile pictures", &wabkpv1.CreateExportRequest{ChatIds: []int64{e.chat}, Formats: all, Kinds: []wabkpv1.ContentKind{wabkpv1.ContentKind_CONTENT_KIND_PROFILE_PICTURES}}, connect.CodeInvalidArgument},
 		{"range is reversed", &wabkpv1.CreateExportRequest{ChatIds: []int64{e.chat}, Formats: all, From: timestamppb.New(time.Now()), To: timestamppb.New(time.Now().Add(-time.Hour))}, connect.CodeInvalidArgument},
 		{"unknown chat", &wabkpv1.CreateExportRequest{ChatIds: []int64{e.chat, 424242}, Formats: all}, connect.CodeNotFound},
+		{"unknown time zone", &wabkpv1.CreateExportRequest{ChatIds: []int64{e.chat}, Formats: all, TimeZone: "Mars/Olympus"}, connect.CodeInvalidArgument},
+		{"Local is not a zone", &wabkpv1.CreateExportRequest{ChatIds: []int64{e.chat}, Formats: all, TimeZone: "Local"}, connect.CodeInvalidArgument},
 	}
 	for _, tt := range tests {
 		_, err := e.client.CreateExport(ctx, tt.req)
@@ -122,6 +124,21 @@ func TestCreateExportValidation(t *testing.T) {
 	}
 	if len(e.tasks.kinds) != 0 {
 		t.Errorf("invalid requests queued %d tasks", len(e.tasks.kinds))
+	}
+}
+
+func TestCreateExportStoresTimeZone(t *testing.T) {
+	e := newExportEnv(t)
+	ctx := context.Background()
+	all := []wabkpv1.ExportFormat{wabkpv1.ExportFormat_EXPORT_FORMAT_HTML}
+	for zone, want := range map[string]string{"": "UTC", "Europe/Belgrade": "Europe/Belgrade"} {
+		res, err := e.client.CreateExport(ctx, &wabkpv1.CreateExportRequest{ChatIds: []int64{e.chat}, Formats: all, TimeZone: zone})
+		if err != nil {
+			t.Fatalf("zone %q: %v", zone, err)
+		}
+		if got := res.GetExport().GetTimeZone(); got != want {
+			t.Errorf("zone %q: export has %q, want %q", zone, got, want)
+		}
 	}
 }
 

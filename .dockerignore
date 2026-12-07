@@ -1,0 +1,15 @@
+# Keep the build context small. Only backend/ and frontend/ are needed.
+.git
+.claude
+.tmp
+.data
+.env
+.env.*
+**/node_modules
+frontend/dist
+backend/bin
+backend/internal/web/dist/*
+!backend/internal/web/dist/.gitkeep
+deploy
+*.log
+mise.local.toml

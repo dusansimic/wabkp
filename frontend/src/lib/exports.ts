@@ -72,7 +72,17 @@ export function toExportRequest(v: ExportFormValues): CreateExportRequest {
     kinds: normalizeKinds(v.kinds),
     from: v.from ? timestampFromDate(startOfDay(v.from)) : undefined,
     to: v.to ? timestampFromDate(endOfDay(v.to)) : undefined,
+    timeZone: browserTimeZone(),
   });
+}
+
+/** IANA name of the time zone of the browser. The export shows times in it. */
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
 }
 
 export function formatLabel(f: ExportFormat): string {

@@ -8,7 +8,7 @@
 {{template "style"}}
 </head>
 <body>
-<header class="top"><h1>WhatsApp export</h1><small>Exported {{.ExportedAt}} (all times are UTC)</small></header>
+<header class="top"><h1>WhatsApp export</h1><small>Exported {{.ExportedAt}} (all times are {{.Zone}})</small></header>
 <main>
 <ul class="chatlist">
 {{range .Chats}}<li>

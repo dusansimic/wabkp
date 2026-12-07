@@ -12,7 +12,7 @@ import (
 )
 
 const deleteExport = `-- name: DeleteExport :one
-DELETE FROM app.exports WHERE id = $1 RETURNING id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at
+DELETE FROM app.exports WHERE id = $1 RETURNING id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at, time_zone
 `
 
 func (q *Queries) DeleteExport(ctx context.Context, id int64) (AppExport, error) {
@@ -36,6 +36,7 @@ func (q *Queries) DeleteExport(ctx context.Context, id int64) (AppExport, error)
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.ExpiresAt,
+		&i.TimeZone,
 	)
 	return i, err
 }
@@ -93,7 +94,7 @@ func (q *Queries) FinishExport(ctx context.Context, arg FinishExportParams) (int
 }
 
 const getExport = `-- name: GetExport :one
-SELECT id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at FROM app.exports WHERE id = $1
+SELECT id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at, time_zone FROM app.exports WHERE id = $1
 `
 
 func (q *Queries) GetExport(ctx context.Context, id int64) (AppExport, error) {
@@ -117,15 +118,16 @@ func (q *Queries) GetExport(ctx context.Context, id int64) (AppExport, error) {
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.ExpiresAt,
+		&i.TimeZone,
 	)
 	return i, err
 }
 
 const insertExport = `-- name: InsertExport :one
 
-INSERT INTO app.exports (chat_ids, formats, content_kinds, from_ts, to_ts, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at
+INSERT INTO app.exports (chat_ids, formats, content_kinds, from_ts, to_ts, time_zone, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at, time_zone
 `
 
 type InsertExportParams struct {
@@ -134,6 +136,7 @@ type InsertExportParams struct {
 	ContentKinds int16
 	FromTs       pgtype.Timestamptz
 	ToTs         pgtype.Timestamptz
+	TimeZone     string
 	ExpiresAt    pgtype.Timestamptz
 }
 
@@ -147,6 +150,7 @@ func (q *Queries) InsertExport(ctx context.Context, arg InsertExportParams) (App
 		arg.ContentKinds,
 		arg.FromTs,
 		arg.ToTs,
+		arg.TimeZone,
 		arg.ExpiresAt,
 	)
 	var i AppExport
@@ -168,6 +172,7 @@ func (q *Queries) InsertExport(ctx context.Context, arg InsertExportParams) (App
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.ExpiresAt,
+		&i.TimeZone,
 	)
 	return i, err
 }
@@ -273,7 +278,7 @@ func (q *Queries) ListExportKeys(ctx context.Context) ([]string, error) {
 }
 
 const listExports = `-- name: ListExports :many
-SELECT id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at FROM app.exports ORDER BY created_at DESC, id DESC LIMIT $1
+SELECT id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at, time_zone FROM app.exports ORDER BY created_at DESC, id DESC LIMIT $1
 `
 
 func (q *Queries) ListExports(ctx context.Context, rowLimit int32) ([]AppExport, error) {
@@ -303,6 +308,7 @@ func (q *Queries) ListExports(ctx context.Context, rowLimit int32) ([]AppExport,
 			&i.CreatedAt,
 			&i.FinishedAt,
 			&i.ExpiresAt,
+			&i.TimeZone,
 		); err != nil {
 			return nil, err
 		}
@@ -465,7 +471,7 @@ UPDATE app.exports
 SET state = 'running', error = '', s3_key = $1, size = 0, chats_done = 0,
     messages_written = 0, media_written = 0, bytes = 0
 WHERE id = $2 AND state IN ('queued', 'running')
-RETURNING id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at
+RETURNING id, chat_ids, formats, content_kinds, from_ts, to_ts, state, s3_key, size, error, chats_done, messages_written, media_written, bytes, created_at, finished_at, expires_at, time_zone
 `
 
 type StartExportParams struct {
@@ -496,6 +502,7 @@ func (q *Queries) StartExport(ctx context.Context, arg StartExportParams) (AppEx
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.ExpiresAt,
+		&i.TimeZone,
 	)
 	return i, err
 }

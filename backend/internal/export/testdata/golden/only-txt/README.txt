@@ -9,7 +9,7 @@ Contents
                                   {xx} is the first 2 characters of the SHA-256 of the file.
 
 {chat} is the name of the chat and its ID in wabkp, for example "family-12".
-All times are UTC. A message whose media file was not downloaded has no file
+All times are in the time zone UTC. A message whose media file was not downloaded has no file
 in the ZIP. It is marked "<media not available>".
 
 Changes of messages are merged

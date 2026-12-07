@@ -181,14 +181,21 @@ func (m *Manager) Start(ctx context.Context) error {
 	return nil
 }
 
-// Close cancels a running pairing and disconnects all clients.
-func (m *Manager) Close() {
+// CancelPairing cancels a running pairing, if there is one. The shutdown
+// calls it so that the pairing stream ends.
+func (m *Manager) CancelPairing() {
 	m.pairMu.Lock()
 	p := m.pairing
 	m.pairMu.Unlock()
 	if p != nil {
 		p.Cancel()
 	}
+}
+
+// Close cancels a running pairing and disconnects all clients. It is safe to
+// call it more than once.
+func (m *Manager) Close() {
+	m.CancelPairing()
 
 	m.started.Store(false)
 	m.cancel()

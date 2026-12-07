@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -17,6 +18,9 @@ import (
 )
 
 const prefix = "WABKP_"
+
+// DefaultMemoryLimitMiB is the default of WABKP_MEMORY_LIMIT_MIB.
+const DefaultMemoryLimitMiB = 200
 
 // Config holds all settings.
 type Config struct {
@@ -33,7 +37,10 @@ type Config struct {
 	AdminUsername string
 	AdminPassword string
 
-	CookieSecure   bool
+	CookieSecure bool
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For header is
+	// used to find the client IP.
+	TrustedProxies []netip.Prefix
 	SessionTTL     time.Duration
 	SessionIdleTTL time.Duration
 
@@ -43,6 +50,14 @@ type Config struct {
 	InboxRetention         time.Duration
 	ExportTTL              time.Duration
 	TmpDir                 string
+
+	// MemoryLimitMiB is the soft memory limit of the Go runtime in MiB (0: no
+	// limit). The garbage collector works harder near the limit. GOMEMLIMIT,
+	// if set, wins.
+	MemoryLimitMiB int
+	// ShutdownTimeout is the time that the server waits for requests and
+	// running tasks when it stops.
+	ShutdownTimeout time.Duration
 
 	LogLevel  slog.Level
 	LogFormat string
@@ -85,8 +100,12 @@ func load(getenv func(string) string) (*Config, error) {
 		ExportTTL:              l.duration("EXPORT_TTL", 168*time.Hour),
 		TmpDir:                 l.str("TMP_DIR", "/tmp/wabkp"),
 
+		ShutdownTimeout: l.duration("SHUTDOWN_TIMEOUT", 30*time.Second),
+		MemoryLimitMiB:  l.integer("MEMORY_LIMIT_MIB", DefaultMemoryLimitMiB),
+
 		LogFormat: l.str("LOG_FORMAT", "json"),
 	}
+	c.TrustedProxies = l.prefixes("TRUSTED_PROXIES")
 
 	var level slog.Level
 	if err := level.UnmarshalText([]byte(l.str("LOG_LEVEL", "info"))); err != nil {
@@ -96,6 +115,12 @@ func load(getenv func(string) string) (*Config, error) {
 
 	if c.LogFormat != "json" && c.LogFormat != "text" {
 		l.errs = append(l.errs, fmt.Errorf("%sLOG_FORMAT: must be json or text", prefix))
+	}
+	if c.ShutdownTimeout <= 0 {
+		l.errs = append(l.errs, fmt.Errorf("%sSHUTDOWN_TIMEOUT: must be positive", prefix))
+	}
+	if c.MemoryLimitMiB < 0 {
+		l.errs = append(l.errs, fmt.Errorf("%sMEMORY_LIMIT_MIB: must not be negative", prefix))
 	}
 	if c.MediaConcurrency < 1 {
 		l.errs = append(l.errs, fmt.Errorf("%sMEDIA_CONCURRENCY: must be at least 1", prefix))
@@ -165,6 +190,32 @@ func (l *loader) integer(name string, def int) int {
 		return def
 	}
 	return n
+}
+
+// prefixes reads a comma separated list of CIDR ranges or single IPs.
+func (l *loader) prefixes(name string) []netip.Prefix {
+	v, ok := l.raw(name)
+	if !ok {
+		return nil
+	}
+	var out []netip.Prefix
+	for part := range strings.SplitSeq(v, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(part); err == nil {
+			out = append(out, p.Masked())
+			continue
+		}
+		ip, err := netip.ParseAddr(part)
+		if err != nil {
+			l.errs = append(l.errs, fmt.Errorf("%s%s: %q is not a CIDR range or an IP address", prefix, name, part))
+			continue
+		}
+		out = append(out, netip.PrefixFrom(ip, ip.BitLen()))
+	}
+	return out
 }
 
 func (l *loader) duration(name string, def time.Duration) time.Duration {

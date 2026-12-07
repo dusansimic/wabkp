@@ -144,6 +144,12 @@ type Queue struct {
 	handlers map[string]*kindHandler
 	started  bool
 	wg       sync.WaitGroup
+
+	// stopCh is closed by Shutdown: the workers claim no new tasks. hardStop
+	// cancels the context of the running handlers.
+	stopCh   chan struct{}
+	stopOnce sync.Once
+	hardStop context.CancelFunc
 }
 
 type kindHandler struct {
@@ -182,6 +188,7 @@ func New(pool *pgxpool.Pool, opts Options) *Queue {
 		log:      opts.Log,
 		opts:     opts,
 		handlers: make(map[string]*kindHandler),
+		stopCh:   make(chan struct{}),
 	}
 }
 
@@ -272,6 +279,9 @@ func (q *Queue) wake(kind string) {
 
 // Start runs the workers and the maintenance loop until ctx ends. It returns
 // at once. Call Wait to wait until all running handlers have finished.
+//
+// When ctx ends, running handlers are interrupted at once (their tasks go back
+// to the queue). For a calm stop use Shutdown instead.
 func (q *Queue) Start(ctx context.Context) {
 	q.mu.Lock()
 	if q.started {
@@ -279,6 +289,7 @@ func (q *Queue) Start(ctx context.Context) {
 		return
 	}
 	q.started = true
+	ctx, q.hardStop = context.WithCancel(ctx)
 	handlers := make(map[string]*kindHandler, len(q.handlers))
 	for k, h := range q.handlers {
 		handlers[k] = h
@@ -297,8 +308,37 @@ func (q *Queue) Start(ctx context.Context) {
 // of Start ends and the running handlers return.
 func (q *Queue) Wait() { q.wg.Wait() }
 
+// Shutdown stops the queue calmly. The workers claim no new tasks and the
+// running tasks may finish. If they are not done when ctx ends, the handlers
+// are interrupted: their tasks go back to the queue, without a failed
+// attempt, and run again at the next start. Shutdown waits until all workers
+// have returned. It returns ctx.Err() if it had to interrupt tasks.
+func (q *Queue) Shutdown(ctx context.Context) error {
+	q.stopOnce.Do(func() { close(q.stopCh) })
+	done := make(chan struct{})
+	go func() {
+		q.wg.Wait()
+		close(done)
+	}()
+	var err error
+	select {
+	case <-done:
+	case <-ctx.Done():
+		q.log.Warn("tasks are still running at the shutdown timeout, interrupting them")
+		err = ctx.Err()
+		if q.hardStop != nil {
+			q.hardStop()
+		}
+		<-done
+	}
+	if q.hardStop != nil {
+		q.hardStop()
+	}
+	return err
+}
+
 func (q *Queue) work(ctx context.Context, kind string, h *kindHandler) {
-	for ctx.Err() == nil {
+	for ctx.Err() == nil && !q.stopping() {
 		task, ok, err := q.claim(ctx, kind)
 		if err != nil {
 			if ctx.Err() == nil {
@@ -312,10 +352,20 @@ func (q *Queue) work(ctx context.Context, kind string, h *kindHandler) {
 		timer := time.NewTimer(q.opts.PollInterval)
 		select {
 		case <-ctx.Done():
+		case <-q.stopCh:
 		case <-h.wake:
 		case <-timer.C:
 		}
 		timer.Stop()
+	}
+}
+
+func (q *Queue) stopping() bool {
+	select {
+	case <-q.stopCh:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -444,6 +494,8 @@ func (q *Queue) maintain(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			return
+		case <-q.stopCh:
 			return
 		case <-maint.C:
 			if n, err := q.RecoverStale(ctx); err != nil {

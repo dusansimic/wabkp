@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
-	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"unicode/utf8"
 
@@ -24,6 +24,8 @@ const MinPasswordLength = 8
 type AuthService struct {
 	wabkpv1connect.UnimplementedAuthServiceHandler
 	Auth *auth.Service
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For is used.
+	TrustedProxies []netip.Prefix
 }
 
 func userProto(u auth.User) *wabkpv1.User {
@@ -42,14 +44,11 @@ func sessionProto(s auth.Session, current []byte) *wabkpv1.Session {
 	}
 }
 
-// clientIP returns the IP of the TCP peer. Reverse proxy headers are not
-// trusted, because a client could fake them to dodge the login rate limit.
-func clientIP(info *connect.CallInfo) string {
-	host, _, err := net.SplitHostPort(info.PeerAddr)
-	if err != nil {
-		return info.PeerAddr
-	}
-	return host
+// clientIP returns the IP of the client. X-Forwarded-For is used only when the
+// TCP peer is a trusted proxy (WABKP_TRUSTED_PROXIES). A client could fake the
+// header to dodge the login rate limit.
+func (s AuthService) clientIP(info *connect.CallInfo) string {
+	return auth.ClientIP(info.PeerAddr, info.RequestHeader().Values("X-Forwarded-For"), s.TrustedProxies)
 }
 
 func setCookie(ctx context.Context, c *http.Cookie) {
@@ -77,7 +76,7 @@ func (s AuthService) Login(ctx context.Context, req *wabkpv1.LoginRequest) (*wab
 		return nil, connect.NewError(connect.CodeInternal, "missing call info")
 	}
 	token, ident, err := s.Auth.Login(ctx, req.GetUsername(), req.GetPassword(),
-		clientIP(info), info.RequestHeader().Get("User-Agent"))
+		s.clientIP(info), info.RequestHeader().Get("User-Agent"))
 	switch {
 	case errors.Is(err, auth.ErrRateLimited):
 		return nil, connect.NewError(connect.CodeResourceExhausted, "too many failed login attempts, try again later")

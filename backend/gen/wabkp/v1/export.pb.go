@@ -204,7 +204,9 @@ type Export struct {
 	// Not set: the export does not expire.
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Path of the download, set when the state is DONE.
-	DownloadPath  string `protobuf:"bytes,15,opt,name=download_path,json=downloadPath,proto3" json:"download_path,omitempty"`
+	DownloadPath string `protobuf:"bytes,15,opt,name=download_path,json=downloadPath,proto3" json:"download_path,omitempty"`
+	// IANA time zone name that the files use to show times.
+	TimeZone      string `protobuf:"bytes,16,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -344,6 +346,13 @@ func (x *Export) GetDownloadPath() string {
 	return ""
 }
 
+func (x *Export) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
 type CreateExportRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	ChatIds []int64                `protobuf:"varint,1,rep,packed,name=chat_ids,json=chatIds,proto3" json:"chat_ids,omitempty"`
@@ -351,9 +360,13 @@ type CreateExportRequest struct {
 	Formats []ExportFormat `protobuf:"varint,2,rep,packed,name=formats,proto3,enum=wabkp.v1.ExportFormat" json:"formats,omitempty"`
 	// Empty means all kinds. The text kind is always exported when it is
 	// in the list or when the list is empty.
-	Kinds         []ContentKind          `protobuf:"varint,3,rep,packed,name=kinds,proto3,enum=wabkp.v1.ContentKind" json:"kinds,omitempty"`
-	From          *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=from,proto3" json:"from,omitempty"`
-	To            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=to,proto3" json:"to,omitempty"`
+	Kinds []ContentKind          `protobuf:"varint,3,rep,packed,name=kinds,proto3,enum=wabkp.v1.ContentKind" json:"kinds,omitempty"`
+	From  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=from,proto3" json:"from,omitempty"`
+	To    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=to,proto3" json:"to,omitempty"`
+	// IANA time zone name (for example "Europe/Belgrade"). The TXT and HTML
+	// files show times in this zone. JSON uses RFC 3339 with the zone offset.
+	// Empty means UTC.
+	TimeZone      string `protobuf:"bytes,6,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -421,6 +434,13 @@ func (x *CreateExportRequest) GetTo() *timestamppb.Timestamp {
 		return x.To
 	}
 	return nil
+}
+
+func (x *CreateExportRequest) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
 }
 
 type CreateExportResponse struct {
@@ -732,7 +752,7 @@ const file_wabkp_v1_export_proto_rawDesc = "" +
 	"\n" +
 	"ExportChat\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xeb\x04\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x88\x05\n" +
 	"\x06Export\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12*\n" +
 	"\x05chats\x18\x02 \x03(\v2\x14.wabkp.v1.ExportChatR\x05chats\x120\n" +
@@ -753,13 +773,15 @@ const file_wabkp_v1_export_proto_rawDesc = "" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"expires_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12#\n" +
-	"\rdownload_path\x18\x0f \x01(\tR\fdownloadPath\"\xeb\x01\n" +
+	"\rdownload_path\x18\x0f \x01(\tR\fdownloadPath\x12\x1b\n" +
+	"\ttime_zone\x18\x10 \x01(\tR\btimeZone\"\x88\x02\n" +
 	"\x13CreateExportRequest\x12\x19\n" +
 	"\bchat_ids\x18\x01 \x03(\x03R\achatIds\x120\n" +
 	"\aformats\x18\x02 \x03(\x0e2\x16.wabkp.v1.ExportFormatR\aformats\x12+\n" +
 	"\x05kinds\x18\x03 \x03(\x0e2\x15.wabkp.v1.ContentKindR\x05kinds\x12.\n" +
 	"\x04from\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
-	"\x02to\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"@\n" +
+	"\x02to\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x12\x1b\n" +
+	"\ttime_zone\x18\x06 \x01(\tR\btimeZone\"@\n" +
 	"\x14CreateExportResponse\x12(\n" +
 	"\x06export\x18\x01 \x01(\v2\x10.wabkp.v1.ExportR\x06export\"*\n" +
 	"\x12ListExportsRequest\x12\x14\n" +

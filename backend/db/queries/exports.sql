@@ -3,8 +3,8 @@
 -- ---------------------------------------------------------------------------
 
 -- name: InsertExport :one
-INSERT INTO app.exports (chat_ids, formats, content_kinds, from_ts, to_ts, expires_at)
-VALUES (@chat_ids, @formats, @content_kinds, @from_ts, @to_ts, @expires_at)
+INSERT INTO app.exports (chat_ids, formats, content_kinds, from_ts, to_ts, time_zone, expires_at)
+VALUES (@chat_ids, @formats, @content_kinds, @from_ts, @to_ts, @time_zone, @expires_at)
 RETURNING *;
 
 -- name: GetExport :one

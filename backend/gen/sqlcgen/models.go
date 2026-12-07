@@ -69,6 +69,7 @@ type AppExport struct {
 	CreatedAt       pgtype.Timestamptz
 	FinishedAt      pgtype.Timestamptz
 	ExpiresAt       pgtype.Timestamptz
+	TimeZone        string
 }
 
 type AppHistoryBlob struct {

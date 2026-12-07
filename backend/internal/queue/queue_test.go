@@ -442,3 +442,79 @@ func TestPostponeRunsLaterWithoutCountingTheAttempt(t *testing.T) {
 		t.Error("IsPostpone is wrong")
 	}
 }
+
+// Shutdown lets a running task finish, claims nothing new and returns nil.
+func TestGracefulShutdownLetsRunningTaskFinish(t *testing.T) {
+	pool := dbtest.Pool(t)
+	q := New(pool, fastOpts())
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var runs atomic.Int32
+	q.Handle("slow", 1, func(_ context.Context, _ Task) error {
+		if runs.Add(1) == 1 {
+			close(started)
+		}
+		<-release // does not look at the context: it finishes by itself
+		return nil
+	})
+	q.Start(context.Background())
+	first, _ := q.Enqueue(context.Background(), EnqueueOptions{Kind: "slow"})
+	<-started
+	second, _ := q.Enqueue(context.Background(), EnqueueOptions{Kind: "slow"})
+
+	done := make(chan error, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		done <- q.Shutdown(ctx)
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("Shutdown returned while a task was running: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Shutdown = %v, want nil", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Shutdown did not return")
+	}
+	if row := getTask(t, pool, first.ID); row.State != "done" {
+		t.Errorf("running task state = %s, want done", row.State)
+	}
+	if row := getTask(t, pool, second.ID); row.State != "queued" || runs.Load() != 1 {
+		t.Errorf("second task: state=%s, runs=%d: a stopping queue must claim nothing", row.State, runs.Load())
+	}
+}
+
+// When the timeout ends first, Shutdown interrupts the handler. The task goes
+// back to the queue and no attempt is lost.
+func TestShutdownTimeoutReleasesTask(t *testing.T) {
+	pool := dbtest.Pool(t)
+	q := New(pool, fastOpts())
+	started := make(chan struct{})
+	q.Handle("block", 1, func(ctx context.Context, _ Task) error {
+		close(started)
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	q.Start(context.Background())
+	res, _ := q.Enqueue(context.Background(), EnqueueOptions{Kind: "block"})
+	<-started
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	begin := time.Now()
+	if err := q.Shutdown(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Shutdown = %v, want the deadline error", err)
+	}
+	if time.Since(begin) > 3*time.Second {
+		t.Error("Shutdown took too long")
+	}
+	row := getTask(t, pool, res.ID)
+	if row.State != "queued" || row.Attempts != 0 {
+		t.Errorf("task after shutdown: state=%s attempts=%d", row.State, row.Attempts)
+	}
+}

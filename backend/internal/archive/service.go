@@ -24,6 +24,9 @@ const (
 	TaskCompact = "archive.compact"
 	// TaskSweep deletes S3 objects that have no segment row.
 	TaskSweep = "archive.sweep"
+	// TaskTrainDict trains a new dictionary for an account. Payload:
+	// {"account_id": N}. The seal task queues it; sealing does not wait.
+	TaskTrainDict = "archive.train_dict"
 )
 
 // Schedule of the periodic tasks.
@@ -154,6 +157,7 @@ func (s *Service) RegisterTasks(q *queue.Queue) {
 		_, err := s.Compact(ctx)
 		return err
 	})
+	q.Handle(TaskTrainDict, 1, s.runTrainDict)
 	q.Handle(TaskSweep, 1, func(ctx context.Context, _ queue.Task) error {
 		_, err := s.SweepOrphans(ctx)
 		return err
