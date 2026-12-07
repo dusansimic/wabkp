@@ -5,6 +5,12 @@
 !/backend/internal/web/dist/.gitkeep
 /.tmp/
 
+# Test coverage output
+/frontend/coverage/
+/backend/coverage/
+*.cover
+coverage.out
+
 # Dependencies
 node_modules/
 

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/dusansimic/wabkp/backend/internal/testenv"
 )
 
 // testDB creates a fresh database on the dev Postgres and returns its URL.
@@ -19,7 +21,7 @@ func testDB(t *testing.T) string {
 	t.Helper()
 	base := os.Getenv("WABKP_DATABASE_URL")
 	if base == "" {
-		t.Skip("WABKP_DATABASE_URL is not set (run through mise)")
+		testenv.Missing(t, "WABKP_DATABASE_URL is not set (run through mise)")
 	}
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, base)

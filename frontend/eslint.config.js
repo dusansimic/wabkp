@@ -6,7 +6,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "src/gen", "src/components/ui", "src/hooks/use-mobile.ts"] },
+  { ignores: ["dist", "coverage", "src/gen", "src/components/ui", "src/hooks/use-mobile.ts"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

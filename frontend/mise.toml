@@ -18,5 +18,9 @@ run = "pnpm typecheck"
 run = "pnpm format"
 
 [tasks.test]
-description = "Run frontend tests"
+description = "Run frontend tests (unit tests in Node, component tests in jsdom)"
 run = "pnpm test"
+
+[tasks."test:coverage"]
+description = "Frontend tests with a coverage report in frontend/coverage/ (gitignored)"
+run = "pnpm test:coverage"

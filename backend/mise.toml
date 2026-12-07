@@ -12,8 +12,25 @@ description = "Generate Go code from SQL queries"
 run = "sqlc generate"
 
 [tasks.test]
-description = "Run Go tests (needs the Postgres daemon for integration tests)"
-run = "go test ./..."
+description = "Run Go tests (needs the Postgres and Garage daemons). At most 10 cores."
+env = { GOMAXPROCS = "10" }
+run = "go test -p 10 ./..."
+
+[tasks."test:race"]
+description = "Go tests with the race detector and random order. Slow (about 5 minutes)."
+env = { GOMAXPROCS = "10" }
+run = "go test -race -shuffle=on -p 10 ./..."
+
+[tasks."test:coverage"]
+description = "Go tests with a coverage profile in coverage/ (gitignored)"
+env = { GOMAXPROCS = "10" }
+run = [
+  "mkdir -p coverage",
+  "go test -p 10 -coverprofile=coverage/cover.out ./internal/...",
+  "go tool cover -func=coverage/cover.out -o coverage/func.txt",
+  "go tool cover -html=coverage/cover.out -o coverage/cover.html",
+  "tail -n 1 coverage/func.txt",
+]
 
 [tasks."bench:archive"]
 description = "Archive benchmark: compression ratio (dict, thumbnails), seal throughput. Uses at most 10 cores."

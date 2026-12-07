@@ -11,16 +11,17 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"github.com/dusansimic/wabkp/backend/internal/config"
+	"github.com/dusansimic/wabkp/backend/internal/testenv"
 )
 
 // Runs against the Garage dev daemon. Skipped when the config is not in the environment.
 func TestRoundTripAgainstGarage(t *testing.T) {
 	if os.Getenv("WABKP_S3_ENDPOINT") == "" {
-		t.Skip("WABKP_S3_ENDPOINT is not set (run through mise)")
+		testenv.Missing(t, "WABKP_S3_ENDPOINT is not set (run through mise)")
 	}
 	cfg, err := config.Load()
 	if err != nil {
-		t.Skipf("config incomplete: %v", err)
+		testenv.Missing(t, "config incomplete: %v", err)
 	}
 	ctx := context.Background()
 	store := New(cfg)
@@ -53,11 +54,11 @@ func TestRoundTripAgainstGarage(t *testing.T) {
 // stores it as a multipart object (13 MiB is 3 parts of 5 MiB).
 func TestUploadStreamFromPipe(t *testing.T) {
 	if os.Getenv("WABKP_S3_ENDPOINT") == "" {
-		t.Skip("WABKP_S3_ENDPOINT is not set (run through mise)")
+		testenv.Missing(t, "WABKP_S3_ENDPOINT is not set (run through mise)")
 	}
 	cfg, err := config.Load()
 	if err != nil {
-		t.Skipf("config incomplete: %v", err)
+		testenv.Missing(t, "config incomplete: %v", err)
 	}
 	ctx := context.Background()
 	store := New(cfg)
