@@ -2,7 +2,7 @@
 monorepo_root = true
 
 [monorepo]
-config_roots = ["backend", "frontend"]
+config_roots = ["backend", "frontend", "e2e"]
 
 [settings]
 experimental = true
@@ -64,6 +64,18 @@ proxy = false
 depends = ["backend"]
 ready_cmd = { run = "curl -fsS http://127.0.0.1:$WEB_PORT/", timeout = "2m" }
 
+# End-to-end test server: a binary built with the "e2e" tag (fake WhatsApp), a
+# fresh database and a fresh bucket. "mise run test:e2e" starts it itself
+# (e2e/scripts/run.ts). This daemon gives each worktree its own E2E_PORT, and
+# "mise daemons start e2e" runs the server for manual tests. It is not part of
+# the dev group. Needs "mise run build:e2e" first.
+[daemons.e2e]
+run = "cd e2e && exec node scripts/run.ts serve"
+port = { auto = true, base = 23000 }
+proxy = false
+depends = ["postgres", "garage"]
+ready_cmd = { run = "curl -fsS http://127.0.0.1:$E2E_PORT/readyz", timeout = "2m" }
+
 [daemon_groups]
 # Only the services. Use this for tests and for running the backend by hand.
 default = ["postgres", "garage"]
@@ -108,7 +120,7 @@ mise daemons logs backend web --follow
 
 [tasks.lint]
 description = "Lint everything: buf, golangci-lint, eslint, prettier, tsc"
-depends = ["//backend:lint", "//frontend:lint", "lint:proto"]
+depends = ["//backend:lint", "//frontend:lint", "//e2e:lint", "lint:proto"]
 
 [tasks."lint:proto"]
 description = "buf lint + format check"
@@ -123,13 +135,32 @@ depends = ["//backend:test", "//frontend:test"]
 description = "Archive benchmark (compression ratio, seal throughput). Uses at most 10 cores."
 depends = ["//backend:bench:archive"]
 
-[tasks.build]
-description = "Build the frontend, embed it, and build bin/wabkp"
+[tasks."build:web"]
+description = "Build the frontend and copy it to backend/internal/web/dist (embedded in the binary)"
 run = [
   "mise run //frontend:build",
   "rm -rf backend/internal/web/dist && mkdir -p backend/internal/web/dist && cp -r frontend/dist/. backend/internal/web/dist/ && touch backend/internal/web/dist/.gitkeep",
-  "cd backend && go build -trimpath -ldflags=\"-s -w -X github.com/dusansimic/wabkp/backend/internal/version.Version=$(git describe --tags --always --dirty 2>/dev/null || echo dev) -X github.com/dusansimic/wabkp/backend/internal/version.Commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)\" -o bin/wabkp ./cmd/wabkp",
 ]
+
+[tasks.build]
+description = "Build the frontend, embed it, and build bin/wabkp"
+depends = ["build:web"]
+run = "cd backend && go build -trimpath -ldflags=\"-s -w -X github.com/dusansimic/wabkp/backend/internal/version.Version=$(git describe --tags --always --dirty 2>/dev/null || echo dev) -X github.com/dusansimic/wabkp/backend/internal/version.Commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)\" -o bin/wabkp ./cmd/wabkp"
+
+[tasks."build:e2e"]
+description = "Build the frontend, embed it, and build bin/wabkp-e2e with the e2e tag (fake WhatsApp). Never deploy this binary."
+depends = ["build:web"]
+run = "cd backend && go build -tags e2e -trimpath -o bin/wabkp-e2e ./cmd/wabkp"
+
+[tasks."test:e2e"]
+description = "End-to-end tests (Playwright) against the e2e binary with a fresh database and bucket. Extra arguments go to Playwright."
+daemons = ["postgres", "garage"]
+depends = ["build:e2e", "//e2e:install", "//e2e:browsers"]
+run = "cd e2e && node scripts/run.ts test"
+
+[tasks."test:compose"]
+description = "Smoke test of deploy/compose: build the image, start the stack, log in, check, tear down"
+run = "bash deploy/compose/smoke-test.sh"
 
 [tasks.fmt]
 description = "Format everything"

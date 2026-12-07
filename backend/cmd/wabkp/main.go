@@ -139,6 +139,13 @@ func serve() error {
 	}
 	log := newLogger(cfg)
 	slog.SetDefault(log)
+	// The e2e seam swaps in the fake WhatsApp in a test build. Normally it
+	// returns the real factory and changes nothing. It checks first, so a wrong
+	// combination of binary and environment stops before any data is touched.
+	e2eHooks, err := setupE2E(log, wa.NewWhatsmeowClientFactory(log))
+	if err != nil {
+		return err
+	}
 	log.Info("starting", "version", version.Version, "commit", version.Commit, "addr", cfg.HTTPAddr)
 
 	// A soft limit keeps the memory of the process low: the garbage collector
@@ -209,9 +216,10 @@ func serve() error {
 		Log:       log,
 		Accounts:  accounts,
 		Devices:   waStore,
-		NewClient: wa.NewWhatsmeowClientFactory(log),
+		NewClient: e2eHooks.NewClient,
 		Guard:     lock,
 	})
+	e2eHooks.Attach(waManager)
 
 	store := storage.New(cfg)
 	if err := store.Ping(ctx); err != nil {
@@ -286,11 +294,11 @@ func serve() error {
 	streamsDone := make(chan struct{})
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
-		Handler: server.New(server.Deps{
+		Handler: e2eHooks.Wrap(server.New(server.Deps{
 			DB: pool, S3: store, Auth: authSvc, WA: waManager, Accounts: accounts,
 			Queries: sqlcgen.New(pool), Names: ingestSvc, Messages: archiveSvc, Jobs: jobsSvc, Exports: exportSvc, Objects: store,
 			Done: streamsDone, TrustedProxies: cfg.TrustedProxies, Log: log,
-		}),
+		})),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	srv.RegisterOnShutdown(func() {

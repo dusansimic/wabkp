@@ -1,0 +1,20 @@
+# End-to-end test tasks. Tools come from the root mise.toml.
+# The test run itself is the root task "test:e2e" (it builds the server and
+# starts the services).
+[tasks.install]
+description = "Install the e2e packages"
+run = "pnpm install"
+
+[tasks.browsers]
+description = "Install Chromium for Playwright. Set E2E_INSTALL_DEPS=1 to install the system libraries too (needs root; used in CI)."
+run = "pnpm exec playwright install ${E2E_INSTALL_DEPS:+--with-deps} chromium"
+
+[tasks.lint]
+description = "ESLint + Prettier check + typecheck"
+run = ["pnpm lint", "pnpm format:check", "pnpm typecheck"]
+
+[tasks.typecheck]
+run = "pnpm typecheck"
+
+[tasks.fmt]
+run = "pnpm format"
