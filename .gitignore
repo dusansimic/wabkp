@@ -31,3 +31,6 @@ mise.local.toml
 
 # agent worktrees
 .claude/worktrees/
+
+# e2e test output (traces, screenshots, videos, reports)
+/e2e/.output/

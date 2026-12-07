@@ -43,8 +43,13 @@ run = [
 ]
 
 [tasks.lint]
-description = "golangci-lint + go vet"
-run = ["golangci-lint run", "go vet ./..."]
+description = "golangci-lint + go vet (also with the e2e build tag)"
+run = [
+  "golangci-lint run",
+  "golangci-lint run --build-tags e2e",
+  "go vet ./...",
+  "go vet -tags e2e ./...",
+]
 
 [tasks.fmt]
 description = "gofmt + goimports through golangci-lint"

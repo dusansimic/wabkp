@@ -99,6 +99,7 @@ Commands of the binary: `wabkp serve`, `wabkp migrate`, `wabkp user set-password
 | `proto/`     | Protobuf contracts and buf config                               |
 | `backend/`   | Go module `github.com/dusansimic/wabkp/backend`                 |
 | `frontend/`  | Vite + React + TypeScript app (shadcn/ui, Tailwind 4)           |
+| `e2e/`       | Playwright tests and the runner script (own `package.json`)     |
 | `deploy/`    | `deploy/compose` (deployment), `deploy/dev` (dev Garage config) |
 | `Dockerfile` | Image build (web app, Go binary, distroless runtime)            |
 
@@ -124,12 +125,24 @@ Other tasks:
 | `mise run lint`                          | buf, golangci-lint, go vet, ESLint, Prettier, tsc        |
 | `mise run test`                          | Go and frontend tests. Starts Postgres and Garage        |
 | `mise run build`                         | Build the frontend, embed it, build `backend/bin/wabkp`  |
+| `mise run test:e2e`                      | Browser tests (Playwright) with a fake WhatsApp          |
+| `mise run test:compose`                  | Build the image, start the Compose stack, log in, check  |
 | `mise run fmt`                           | Format all code                                          |
 | `mise run bench:archive`                 | Compression ratio and seal speed (uses at most 10 cores) |
 | `docker build -t wabkp .`                | Build the image (see `Dockerfile` for the build args)    |
 | `mise run //backend:migrate:new -- name` | New SQL migration                                        |
 
 `mise run test` also works while `mise run dev` runs. The database tests create their own temporary database.
+
+### End-to-end tests
+
+`mise run test:e2e` builds the web app and a test binary `backend/bin/wabkp-e2e`, starts it with a new Postgres database and a new Garage bucket, runs the Playwright tests in `e2e/tests`, and removes the database and the bucket. Extra arguments go to Playwright: `mise run test:e2e -- --grep storage`. The first run installs Chromium (`mise run //e2e:browsers`). Failed tests leave traces, screenshots and videos in `e2e/.output/results`, the HTML report in `e2e/.output/report` and the server log in `e2e/.output/backend.log`. Run `cd e2e && pnpm exec playwright show-report .output/report` to open the report.
+
+WhatsApp is never used. The test binary is built with the Go build tag `e2e` (`backend/internal/e2e`). It replaces the WhatsApp client with a script, and the tests control it over an HTTP API under `/__e2e/` (link a phone, send history and live messages, make media downloads fail, unlink). The production binary does not contain this code. A test binary refuses to start without `WABKP_E2E=1`, and a production binary refuses to start when `WABKP_E2E` is set. The control API has no authentication: never run the test binary where others can reach it.
+
+The test server listens on `E2E_PORT` (base port 23000, one slot for each git worktree). `mise daemons start e2e` runs it by hand (after `mise run build:e2e`), for example to try the control API with curl: `curl http://127.0.0.1:$E2E_PORT/__e2e/fixture`.
+
+`mise run test:compose` builds the image, starts `deploy/compose/compose.yaml` under a unique project name on a free port with temporary secrets, logs in through the API, checks `/readyz` and the web app, and removes the containers, volumes and image. It does not touch other Compose projects.
 
 ### Ports and git worktrees
 
@@ -142,6 +155,7 @@ mise daemons give every git worktree its own slot (1 to 511). The main checkout 
 | Garage admin    | 21200     | `GARAGE_ADMIN_PORT`         |
 | Backend API     | 21800     | `BACKEND_PORT`              |
 | Vite dev server | 22400     | `WEB_PORT`                  |
+| E2E test server | 23000     | `E2E_PORT`                  |
 
 The bases are more than 512 apart, so slots do not overlap. All services are container or process daemons declared in `mise.toml` with `port = { auto = true, base = N }`. mise exports the resolved ports to tasks, to `[env]` templates (for example `WABKP_DATABASE_URL`) and to the daemons. To pin one checkout to other ports, redeclare the daemon in a git-ignored `mise.local.toml`.
 
