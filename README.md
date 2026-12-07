@@ -144,6 +144,18 @@ The test server listens on `E2E_PORT` (base port 23000, one slot for each git wo
 
 `mise run test:compose` builds the image, starts `deploy/compose/compose.yaml` under a unique project name on a free port with temporary secrets, logs in through the API, checks `/readyz` and the web app, and removes the containers, volumes and image. It does not touch other Compose projects.
 
+### CI
+
+GitHub Actions workflows are in `.github/workflows`. They install all tools with mise (`jdx/mise-action`, versions from `mise.toml` and `mise.lock`) and start Postgres and Garage with the same mise container daemons as local work. `WABKP_TEST_REQUIRE_SERVICES=1` makes missing services fail the tests.
+
+| Workflow      | Runs on                                                                                      | Jobs and local command                                                                                                                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`      | pull requests, push to `main`, manual                                                        | lint + generated code check (`mise run lint`, `mise run gen` then `git diff --exit-code`), backend tests with coverage (`mise daemons start postgres garage && mise run //backend:test:coverage`), frontend tests with coverage (`mise run //frontend:test:coverage`), end-to-end tests (`mise run test:e2e`) |
+| `compose.yml` | push to `main`, manual, pull requests that change `Dockerfile`, `.dockerignore` or `deploy/` | image build and Compose smoke test (`mise run test:compose`)                                                                                                                                                                                                                                                  |
+| `race.yml`    | push to `main`, every Monday, manual                                                         | Go tests with the race detector and random order (`mise run //backend:test:race`)                                                                                                                                                                                                                             |
+
+New runs of the same pull request cancel the older runs. The end-to-end job uploads `e2e/.output/` as an artifact (7 days) when it fails. Coverage numbers are in the job summary.
+
 ### Ports and git worktrees
 
 mise daemons give every git worktree its own slot (1 to 511). The main checkout uses the base port. A linked worktree uses `base + slot`. Each worktree also has its own daemon state and its own database. So each worktree can pair its own WhatsApp device and run at the same time as the others.
