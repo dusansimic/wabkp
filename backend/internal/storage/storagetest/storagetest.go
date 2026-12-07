@@ -13,6 +13,7 @@ import (
 
 	"github.com/dusansimic/wabkp/backend/internal/config"
 	"github.com/dusansimic/wabkp/backend/internal/storage"
+	"github.com/dusansimic/wabkp/backend/internal/testenv"
 )
 
 // Store returns the store and a key prefix that is unique for the test. Every
@@ -21,11 +22,11 @@ import (
 func Store(t *testing.T) (*storage.Store, string) {
 	t.Helper()
 	if os.Getenv("WABKP_S3_ENDPOINT") == "" {
-		t.Skip("WABKP_S3_ENDPOINT is not set (run through mise)")
+		testenv.Missing(t, "WABKP_S3_ENDPOINT is not set (run through mise)")
 	}
 	cfg, err := config.Load()
 	if err != nil {
-		t.Skipf("config incomplete: %v", err)
+		testenv.Missing(t, "config incomplete: %v", err)
 	}
 	store := storage.New(cfg)
 	ctx := context.Background()

@@ -111,10 +111,12 @@ export function ExportDialog({ open, onOpenChange, initialChats = [], onCreated 
                 names={names}
                 onToggle={(chat, on) => {
                   setNames((prev) => new Map(prev).set(chat.id, chat.name));
-                  field.handleChange(
+                  // Use the updater form. "Select all shown" calls this once per
+                  // chat in one tick, so field.state.value would be stale.
+                  field.handleChange((prev) =>
                     on
-                      ? [...field.state.value.filter((i) => i !== chat.id), chat.id]
-                      : field.state.value.filter((i) => i !== chat.id),
+                      ? [...prev.filter((i) => i !== chat.id), chat.id]
+                      : prev.filter((i) => i !== chat.id),
                   );
                 }}
               />
