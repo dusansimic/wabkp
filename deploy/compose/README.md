@@ -11,6 +11,13 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+To use the published image instead (no build), set `WABKP_IMAGE=ghcr.io/dusansimic/wabkp:latest` (or a version, for example `0.1.0`) in `.env`, then run:
+
+```sh
+docker compose pull app
+docker compose up -d
+```
+
 The first build takes a few minutes (web app and Go binary). Then open `http://HOST:8080` (the port is `WABKP_PORT` in `.env`) and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`. The owner is created at the first start, when the database has no users.
 
 What happens at the first start:
@@ -71,6 +78,15 @@ Stop the app before you copy Garage volumes (`docker compose stop app garage`), 
 4. Keep the bucket private.
 
 ## Update
+
+With the published image, pull the new image:
+
+```sh
+docker compose pull app
+docker compose up -d
+```
+
+To build from source:
 
 ```sh
 git pull

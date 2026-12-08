@@ -26,17 +26,31 @@ Stack: Go backend (single binary, web app embedded), React 19 SPA, ConnectRPC wi
 
 ## Deploy with Docker Compose
 
+The image is published at `ghcr.io/dusansimic/wabkp`. Tags: `latest` and `X.Y.Z` and `X.Y` (releases), `main` (the main branch), `sha-<commit>`.
+
 ```sh
 cd deploy/compose
 cp .env.example .env     # fill in every empty value (the file has the commands)
-docker compose up -d --build
+# In .env, set WABKP_IMAGE=ghcr.io/dusansimic/wabkp:latest (or a version)
+docker compose pull app
+docker compose up -d
 ```
+
+To build from source, leave `WABKP_IMAGE` empty and run `docker compose up -d --build`.
 
 This starts the app, Postgres and Garage (S3). The Garage key and bucket are created at the first start. See [deploy/compose/README.md](deploy/compose/README.md) for the TLS proxy, backups and external S3.
 
 ## Update
 
-Update the app:
+Update the app. With the published image, change the tag in `WABKP_IMAGE` (if you pin a version), then pull the image:
+
+```sh
+cd deploy/compose
+docker compose pull app
+docker compose up -d
+```
+
+To build from source:
 
 ```sh
 git pull
@@ -153,6 +167,7 @@ GitHub Actions workflows are in `.github/workflows`. They install all tools with
 | `ci.yml`      | pull requests, push to `main`, manual                                                        | lint + generated code check (`mise run lint`, `mise run gen` then `git diff --exit-code`), backend tests with coverage (`mise daemons start postgres garage && mise run //backend:test:coverage`), frontend tests with coverage (`mise run //frontend:test:coverage`), end-to-end tests (`mise run test:e2e`) |
 | `compose.yml` | push to `main`, manual, pull requests that change `Dockerfile`, `.dockerignore` or `deploy/` | image build and Compose smoke test (`mise run test:compose`)                                                                                                                                                                                                                                                  |
 | `race.yml`    | push to `main`, every Monday, manual                                                         | Go tests with the race detector and random order (`mise run //backend:test:race`)                                                                                                                                                                                                                             |
+| `release.yml` | push of `v*` tags, push to `main`, manual                                                    | build and push the image to `ghcr.io/dusansimic/wabkp`                                                                                                                                                                                                                                                        |
 
 New runs of the same pull request cancel the older runs. The end-to-end job uploads `e2e/.output/` as an artifact (7 days) when it fails. Coverage numbers are in the job summary.
 
