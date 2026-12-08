@@ -1,6 +1,8 @@
 # wabkp: app + Postgres + Garage (S3). Run from this directory:
 #   cp .env.example .env   # then fill in the secrets
 #   docker compose up -d --build
+# Published image: set WABKP_IMAGE=ghcr.io/dusansimic/wabkp:latest in .env,
+# then run "docker compose pull app && docker compose up -d".
 name: wabkp
 
 services:
